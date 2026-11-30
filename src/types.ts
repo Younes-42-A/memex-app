@@ -43,6 +43,8 @@ export type AppPreferences = {
 export type SelectOption = { value: string; label: string; swatch?: string }
 
 export type Profile = {
+  name: string
+  email: string
   bio: string
   photo: string
 }

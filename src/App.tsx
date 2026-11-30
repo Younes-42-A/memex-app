@@ -93,7 +93,6 @@ function App() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const chatImageInputRef = useRef<HTMLInputElement>(null)
   const chatFileInputRef = useRef<HTMLInputElement>(null)
-  const profilePhotoInputRef = useRef<HTMLInputElement>(null)
   const profileMenuRef = useRef<HTMLDivElement>(null)
   const fileUrls = useRef(new Set<string>())
   const pendingUploadBytes = useRef(0)
@@ -101,6 +100,7 @@ function App() {
   const [profilePopoverOpen, setProfilePopoverOpen] = useState(false)
   const [storageReportOpen, setStorageReportOpen] = useState(false)
   const text = interfaceText[preferences.language]
+  const profileName = profile.name || username
   const activeChat = chatSessions.find((session) => session.id === activeChatId)
 
   function saveChatSessions(nextSessions: ChatSession[]) {
@@ -438,33 +438,6 @@ function App() {
     setStatus(`${course.title} was removed. Its files are still available in My Files.`)
   }
 
-  function handleProfilePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-    const photo = event.target.files?.[0]
-    event.target.value = ''
-    if (!photo) return
-    if (!photo.type.startsWith('image/')) {
-      setStatus('Choose an image file for your profile photo.')
-      return
-    }
-    if (photo.size > 2 * 1024 * 1024) {
-      setStatus('Profile photos must be 2 MB or smaller.')
-      return
-    }
-
-    const reader = new FileReader()
-    reader.addEventListener('load', () => {
-      if (typeof reader.result !== 'string') {
-        setStatus('The selected profile photo could not be read.')
-        return
-      }
-      const photoData = reader.result
-      updateProfile({ photo: photoData })
-      setStatus('Profile photo updated.')
-    })
-    reader.addEventListener('error', () => setStatus('The selected profile photo could not be read.'))
-    reader.readAsDataURL(photo)
-  }
-
   return (
     <div
       className="app-shell"
@@ -584,26 +557,26 @@ function App() {
             onClick={() => setProfilePopoverOpen((open) => !open)}
           >
             <span className="avatar" aria-hidden="true">
-              {profile.photo ? <img src={profile.photo} alt="" /> : username.charAt(0)}
+              {profile.photo ? <img src={profile.photo} alt="" /> : profileName.charAt(0)}
             </span>
             <span className="sidebar-profile-info">
-              <strong>{username}</strong>
+              <strong>{profileName}</strong>
               <small>{text.student}</small>
             </span>
             <span className="sidebar-profile-chevron" aria-hidden="true">⌄</span>
           </button>
           {profilePopoverOpen && (
-            <section className="profile-popover" role="dialog" aria-label={`${username}'s profile preview`}>
+            <section className="profile-popover" role="dialog" aria-label={`${profileName}'s profile preview`}>
               <div className="profile-popover-heading">
                 <span className="avatar profile-popover-avatar" aria-hidden="true">
-                  {profile.photo ? <img src={profile.photo} alt="" /> : username.charAt(0)}
+                  {profile.photo ? <img src={profile.photo} alt="" /> : profileName.charAt(0)}
                 </span>
                 <div>
-                  <strong>{username}</strong>
+                  <strong>{profileName}</strong>
                   <small>{text.student}</small>
                 </div>
               </div>
-              <p className="profile-popover-bio">{profile.bio || 'No bio yet.'}</p>
+              <p className="profile-popover-bio">{profile.bio || text.noBio}</p>
               <button
                 className="profile-popover-link"
                 type="button"
@@ -906,12 +879,9 @@ function App() {
             text={text}
             username={username}
             profile={profile}
-            profilePhotoInputRef={profilePhotoInputRef}
-            onPhotoChange={handleProfilePhotoChange}
-            onUpdateProfile={updateProfile}
-            onRemovePhoto={() => {
-              updateProfile({ photo: '' })
-              setStatus('Profile photo removed.')
+            onUpdateProfile={(changes) => {
+              updateProfile(changes)
+              setStatus(text.profileUpdated)
             }}
           />
         )}

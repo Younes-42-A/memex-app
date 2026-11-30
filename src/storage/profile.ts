@@ -1,7 +1,11 @@
 /* Reads the saved profile and provides its default value. */
 import type { Profile } from '../types'
 
-export const defaultProfile: Profile = { bio: '', photo: '' }
+export const defaultProfile: Profile = { name: '', email: '', bio: '', photo: '' }
+
+function readText(value: unknown) {
+  return typeof value === 'string' ? value : ''
+}
 
 export function readSavedProfile() {
   try {
@@ -9,17 +13,24 @@ export function readSavedProfile() {
     if (!savedProfile) return { profile: defaultProfile, status: '' }
 
     const parsed: unknown = JSON.parse(savedProfile)
-    if (
-      typeof parsed === 'object'
-      && parsed !== null
-      && 'bio' in parsed
-      && typeof parsed.bio === 'string'
-      && 'photo' in parsed
-      && typeof parsed.photo === 'string'
-    ) {
-      return { profile: { bio: parsed.bio, photo: parsed.photo }, status: '' }
+    if (typeof parsed !== 'object' || parsed === null) {
+      return { profile: defaultProfile, status: 'Your saved profile could not be read. You can create a new one.' }
     }
-    return { profile: defaultProfile, status: 'Your saved profile could not be read. You can create a new one.' }
+
+    const saved = parsed as Record<string, unknown>
+    if (typeof saved.bio !== 'string' || typeof saved.photo !== 'string') {
+      return { profile: defaultProfile, status: 'Your saved profile could not be read. You can create a new one.' }
+    }
+
+    return {
+      profile: {
+        name: readText(saved.name),
+        email: readText(saved.email),
+        bio: saved.bio,
+        photo: saved.photo,
+      },
+      status: '',
+    }
   } catch {
     return { profile: defaultProfile, status: 'Your saved profile could not be loaded. Changes may not be saved.' }
   }
