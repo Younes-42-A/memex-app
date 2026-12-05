@@ -152,6 +152,32 @@ export async function saveRepositoryFiles(files: StoredRepositoryFile[]) {
   await completed
 }
 
+export async function deleteRepositoryFile(id: string) {
+  const database = await openDatabase()
+  const transaction = database.transaction('repositoryFiles', 'readwrite')
+  const completed = transactionComplete(transaction)
+  transaction.objectStore('repositoryFiles').delete(id)
+  await completed
+}
+
+export async function deleteRepositoryAndFiles(repositoryId: string) {
+  const database = await openDatabase()
+  const transaction = database.transaction(['repositories', 'repositoryFiles'], 'readwrite')
+  const completed = transactionComplete(transaction)
+  const repositories = transaction.objectStore('repositories')
+  const files = transaction.objectStore('repositoryFiles')
+  const filesRequest = files.getAll() as IDBRequest<StoredRepositoryFile[]>
+
+  repositories.delete(repositoryId)
+  filesRequest.addEventListener('success', () => {
+    filesRequest.result.forEach((file) => {
+      if (file.repositoryId === repositoryId) files.delete(file.id)
+    })
+  }, { once: true })
+
+  await completed
+}
+
 export async function saveFiles(files: StoredFile[]) {
   const database = await openDatabase()
   const transaction = database.transaction('files', 'readwrite')

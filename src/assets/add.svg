@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 100 100"
+     width="32" height="32">
+  <path
+    d="M42 10
+       Q42 6 46 6
+       H54 Q58 6 58 10
+       V42 H90
+       Q94 42 94 46
+       V54 Q94 58 90 58
+       H58 V90
+       Q58 94 54 94
+       H46 Q42 94 42 90
+       V58 H10
+       Q6 58 6 54
+       V46 Q6 42 10 42
+       H42 Z"
+    fill="#FF8A32"/>
+</svg>

@@ -59,6 +59,13 @@ const ar = {
   editProfile: 'تعديل الملف الشخصي', resetSettings: 'إعادة ضبط الإعدادات',
   resetSettingsHelp: 'استعادة جميع التفضيلات الافتراضية.', reset: 'إعادة الضبط',
   savedOnDevice: 'تُحفظ التفضيلات على هذا الجهاز.',
+  post: 'منشور',
+  studyResource: 'مورد دراسي',
+  moreFromYourFeed: 'المزيد من خلاصة المحتوى',
+  share: 'مشاركة',
+  savePost: 'حفظ',
+  saved: 'محفوظ',
+  download: 'تحميل',
 }
 
 export default ar

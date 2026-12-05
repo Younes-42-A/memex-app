@@ -149,6 +149,37 @@ form {
     gap: 18px;
 }
 
+.google-auth {
+    display: grid;
+    gap: 10px;
+}
+
+#google-signin-button {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.auth-divider {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    height: 1px;
+    background: var(--border);
+}
+
 form > div:not(.row) {
     display: grid;
     gap: 8px;
@@ -269,6 +300,18 @@ form .submit-button:hover {
     background: linear-gradient(110deg, var(--login-button-hover-start), var(--login-accent-hover));
     box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15), 
                 0 0 15px var(--accent); 
+}
+
+form .submit-button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+    transform: none;
+}
+
+.field-error {
+    margin: 0;
+    color: #ef4444;
+    font-size: 0.8rem;
 }
 
 .select2-container--default .select2-selection--single {

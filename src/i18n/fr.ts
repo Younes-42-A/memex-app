@@ -59,6 +59,13 @@ const fr = {
   editProfile: 'Modifier le profil', resetSettings: 'Réinitialiser les paramètres',
   resetSettingsHelp: 'Rétablir les préférences par défaut.', reset: 'Réinitialiser',
   savedOnDevice: 'Les préférences sont enregistrées sur cet appareil.',
+  post: 'PUBLICATION',
+  studyResource: 'RESSOURCE D’ÉTUDE',
+  moreFromYourFeed: 'PLUS DE PUBLICATIONS',
+  share: 'Partager',
+  savePost: 'Enregistrer',
+  saved: 'Enregistré',
+  download: 'Télécharger',
 }
 
 export default fr

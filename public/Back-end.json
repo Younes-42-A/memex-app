@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 1,
+  "description": "Memex backend integration starter. All records in demoData are illustrative fixtures, not real user data.",
+  "api": {
+    "authentication": {
+      "login": "POST /api/auth/login",
+      "register": "POST /api/auth/register",
+      "currentUser": "GET /api/auth/me",
+      "logout": "POST /api/auth/logout",
+      "refresh": "POST /api/auth/refresh",
+      "logoutRule": "Logout revokes the refresh token associated with the session.",
+      "requestExample": {
+        "email": "student@example.com",
+        "password": "<send securely; never store in this file>"
+      },
+      "responseExample": {
+        "accessToken": "<token>",
+        "refreshToken": "<token>",
+        "userId": "user-demo-001"
+      },
+      "refreshRequestExample": {
+        "refreshToken": "<current-refresh-token>"
+      },
+      "refreshResponseExample": {
+        "accessToken": "<new-access-token>",
+        "refreshToken": "<rotated-refresh-token>",
+        "userId": "user-demo-001"
+      },
+      "roleAssignment": "The server assigns the user's role. Never accept role in POST /api/auth/register request bodies; reject the field if supplied.",
+      "refreshTokenRule": "Refresh tokens are rotated on successful refresh; invalidate the submitted refresh token."
+    },
+    "profile": {
+      "read": "GET /api/profile",
+      "update": "PATCH /api/profile",
+      "photoUpload": "POST /api/profile/photo",
+      "savedPosts": "GET /api/profile/saved-posts",
+      "authoredPosts": "GET /api/profile/posts",
+      "uploadedFiles": "GET /api/profile/files",
+      "roleUpdateRule": "Never accept role in PATCH /api/profile request bodies; reject the field if supplied."
+    },
+    "preferences": {
+      "read": "GET /api/preferences",
+      "update": "PUT /api/preferences",
+      "reset": "DELETE /api/preferences"
+    },
+    "courses": {
+      "list": "GET /api/courses",
+      "create": "POST /api/courses",
+      "remove": "DELETE /api/courses/{courseCode}",
+      "pathParameterEncoding": "URL-encode courseCode path values; for example, CS 204 is CS%20204."
+    },
+    "files": {
+      "list": "GET /api/files",
+      "upload": "POST /api/files (multipart/form-data)",
+      "assignCourse": "PATCH /api/files/{fileId}",
+      "remove": "DELETE /api/files/{fileId}",
+      "download": "GET /api/files/{fileId}/download",
+      "downloadAuthorization": "Require authentication. Only the file owner may download a workspace file."
+    },
+    "feed": {
+      "list": "GET /api/feed/posts",
+      "createPost": "POST /api/feed/posts (multipart/form-data)",
+      "readPost": "GET /api/feed/posts/{postId}",
+      "removePost": "DELETE /api/feed/posts/{postId}",
+      "removePostFile": "DELETE /api/feed/posts/{postId}/files/{fileId}",
+      "removePostFileAuthorization": "Only the post author or an admin may remove a file attached to a post.",
+      "downloadPostFile": "GET /api/feed/posts/{postId}/files/{fileId}/download",
+      "downloadPostFileAuthorization": "Require authentication and verify the file belongs to the post. Any authenticated user may download files attached to a public post; admins may download them as well.",
+      "subjectTags": [
+        "SM",
+        "ISE",
+        "HIS",
+        "EF",
+        "ASD",
+        "AM",
+        "ALG"
+      ],
+      "likePost": "PUT /api/feed/posts/{postId}/like",
+      "unlikePost": "DELETE /api/feed/posts/{postId}/like",
+      "savePost": "PUT /api/feed/posts/{postId}/saved",
+      "unsavePost": "DELETE /api/feed/posts/{postId}/saved",
+      "createComment": "POST /api/feed/posts/{postId}/comments",
+      "removeComment": "DELETE /api/feed/posts/{postId}/comments/{commentId}"
+    },
+    "notebooks": {
+      "routeOrder": [
+        "/api/notebooks/public",
+        "/api/notebooks/mine",
+        "/api/notebooks/{notebookId}"
+      ],
+      "listPublic": "GET /api/notebooks/public?subjectTag={subjectTag}",
+      "listMine": "GET /api/notebooks/mine",
+      "createPrivate": "POST /api/notebooks",
+      "createPublic": "POST /api/notebooks/public",
+      "createPublicAuthorization": "Only admins may create public notebooks.",
+      "read": "GET /api/notebooks/{notebookId}",
+      "update": "PATCH /api/notebooks/{notebookId}",
+      "remove": "DELETE /api/notebooks/{notebookId}",
+      "addSource": "POST /api/notebooks/{notebookId}/sources",
+      "addSourceRequestExamples": [
+        {
+          "type": "post",
+          "id": "post-demo-001"
+        },
+        {
+          "type": "file",
+          "id": "file-demo-001"
+        }
+      ],
+      "removeSource": "DELETE /api/notebooks/{notebookId}/sources/{sourceType}/{sourceId}",
+      "removeSourceExamples": [
+        "DELETE /api/notebooks/notebook-demo-001/sources/post/post-demo-001",
+        "DELETE /api/notebooks/notebook-demo-001/sources/file/file-demo-001"
+      ],
+      "sourceTypes": [
+        "post",
+        "file"
+      ],
+      "authorization": {
+        "publicNotebooks": "Anyone may read public notebooks. Only admins may update or delete a public notebook or add or remove its sources. Public notebooks have ownerId null because they are admin-curated.",
+        "privateNotebooks": "Only the owning user may read, update, delete, or change sources on a private notebook. Admins do not have access to private notebooks."
+      }
+    },
+    "assistant": {
+      "ask": "POST /api/assistant/ask",
+      "optionalContextFields": [
+        "notebookId"
+      ],
+      "requestExample": {
+        "question": "Explain recursion using my course notes.",
+        "context": {
+          "courseCode": "CS 204",
+          "fileIds": [
+            "file-demo-001"
+          ],
+          "notebookId": "notebook-demo-001"
+        },
+        "settings": {
+          "model": "axi-study",
+          "responseStyle": "balanced",
+          "detailLevel": "standard",
+          "systemInstructions": ""
+        }
+      },
+      "responseExample": {
+        "answer": "Demo AXI response. Replace this fixture with the assistant service response."
+      }
+    },
+    "chats": {
+      "list": "GET /api/chats",
+      "create": "POST /api/chats",
+      "read": "GET /api/chats/{chatId}",
+      "rename": "PATCH /api/chats/{chatId}",
+      "remove": "DELETE /api/chats/{chatId}",
+      "sendMessage": "POST /api/chats/{chatId}/messages",
+      "sendMessageContentType": "multipart/form-data",
+      "sendMessageRequestExample": {
+        "content": "Summarize the recursion notes and this diagram.",
+        "attachments": [
+          {
+            "type": "workspaceFile",
+            "fileId": "file-demo-001"
+          },
+          {
+            "type": "upload",
+            "partName": "attachments",
+            "name": "recursion-diagram.png",
+            "mimeType": "image/png"
+          }
+        ]
+      },
+      "sendMessageResponseExample": {
+        "chatId": "chat-today",
+        "userMessage": {
+          "id": "message-demo-user-001",
+          "role": "user",
+          "content": "Summarize the recursion notes and this diagram.",
+          "attachments": [
+            {
+              "id": "file-demo-001",
+              "name": "recursion-notes.pdf",
+              "mimeType": "application/pdf",
+              "size": 245760,
+              "available": true
+            },
+            {
+              "id": "chat-attachment-demo-001",
+              "name": "recursion-diagram.png",
+              "mimeType": "image/png",
+              "size": 65536
+            }
+          ],
+          "createdAt": "2026-11-30T19:30:00.000Z"
+        },
+        "assistantMessage": {
+          "id": "message-demo-assistant-001",
+          "role": "assistant",
+          "content": "Demo AXI response for this chat message.",
+          "attachments": [],
+          "createdAt": "2026-11-30T19:30:02.000Z"
+        },
+        "updatedAt": "2026-11-30T19:30:02.000Z"
+      },
+      "sendMessageAttachmentRules": "Workspace-file attachments must be owned by the authenticated user. Upload attachments are binary multipart parts named by partName. Enforce chatAttachmentBytes per uploaded file and chatAttachmentCount across the message.",
+      "sendMessageDifference": "This endpoint persists the user message and assistant reply in the specified chat and can use that chat's history. /api/assistant/ask is a stateless one-off request; it does not create or update chat history.",
+      "authorization": "Only the owning user may read, rename, delete, or send messages in a chat, and access its attachments. Admins have no access."
+    },
+    "deletionRules": {
+      "feedPost": "When a post is deleted, remove its ID from every notebook sourcePostIds list, every user's savedPostIds list, and its author's profileSections.authoredPostIds list. Delete the post's comments, likes, and attached post files.",
+      "workspaceFile": "When a workspace file is deleted, remove its ID from every notebook sourceFileIds list and its owner's profileSections.uploadedFileIds list. Keep chat messages; mark their matching workspace-file attachments as unavailable (available: false). Post files are independent copies, so deleting a workspace file does not affect post files.",
+      "postFile": "When a file attached to a feed post is deleted, remove the post-file copy and any direct notebook sourceFileIds reference to that file. Keep the workspace file, post, and its saved-post references."
+    },
+    "serverRules": [
+      "Enforce every value in limits on the server, including actual uploaded byte sizes and counts; do not rely on client-side validation.",
+      "Authenticate protected requests and verify ownership for private user data, including profiles, preferences, workspace files, private notebooks, and chat history. Admins do not bypass ownership checks for workspace files, private notebooks, or chats.",
+      "Validate that referenced courses, files, posts, notebooks, and chat IDs exist and that the caller is authorized to use them."
+    ]
+  },
+  "limits": {
+    "workspaceStorageBytes": 1073741824,
+    "profilePhotoBytes": 2097152,
+    "chatAttachmentBytes": 20971520,
+    "chatAttachmentBytesScope": "perFile",
+    "chatAttachmentCount": 10,
+    "profileBioCharacters": 300,
+    "chatTitleCharacters": 80,
+    "chatSystemInstructionsCharacters": 1200
+  },
+  "demoData": {
+    "currentUser": {
+      "id": "user-demo-001",
+      "displayName": "Younes",
+      "role": "student",
+      "bio": "",
+      "photoUrl": null
+    },
+    "preferences": {
+      "homePage": "dashboard",
+      "density": "comfortable",
+      "reduceMotion": false,
+      "defaultAnswerStyle": "balanced",
+      "defaultCourseCode": "",
+      "language": "en",
+      "showNotifications": true,
+      "confirmCourseRemoval": true,
+      "theme": "dark"
+    },
+    "chatSettings": {
+      "model": "axi-study",
+      "responseStyle": "balanced",
+      "detailLevel": "standard",
+      "systemInstructions": ""
+    },
+    "courses": [
+      {
+        "code": "CS 204",
+        "title": "Data Structures",
+        "instructor": "Dr. Example",
+        "color": "blue"
+      },
+      {
+        "code": "MATH 210",
+        "title": "Statistics",
+        "instructor": "Prof. Example",
+        "color": "purple"
+      }
+    ],
+    "files": [
+      {
+        "id": "file-demo-001",
+        "name": "recursion-notes.pdf",
+        "type": "application/pdf",
+        "size": 245760,
+        "courseCode": "CS 204",
+        "uploadedAt": "2026-11-30T19:00:00.000Z",
+        "storageKey": "users/user-demo-001/files/file-demo-001",
+        "downloadUrl": null
+      },
+      {
+        "id": "file-demo-002",
+        "name": "statistics-review.pdf",
+        "type": "application/pdf",
+        "size": 512000,
+        "courseCode": "MATH 210",
+        "uploadedAt": "2026-11-29T18:30:00.000Z",
+        "storageKey": "users/user-demo-001/files/file-demo-002",
+        "downloadUrl": null
+      }
+    ],
+    "feedPosts": [
+      {
+        "id": "post-demo-001",
+        "authorId": "user-demo-001",
+        "name": "Recursion study notes",
+        "description": "A demo study resource shared with the community.",
+        "language": "en",
+        "subjectTag": "ASD",
+        "courseCode": "CS 204",
+        "createdAt": "2026-11-30T19:10:00.000Z",
+        "files": [
+          {
+            "id": "post-file-demo-001",
+            "name": "recursion-notes.pdf",
+            "type": "application/pdf",
+            "size": 245760,
+            "storageKey": "users/user-demo-001/feed/post-demo-001/recursion-notes.pdf",
+            "downloadUrl": null
+          }
+        ],
+        "likeCount": 0,
+        "comments": []
+      }
+    ],
+    "notebooks": [
+      {
+        "id": "public-notebook-asd",
+        "title": "ASD Public Notebook",
+        "visibility": "public",
+        "subjectTag": "ASD",
+        "ownerId": null,
+        "sourcePostIds": [
+          "post-demo-001"
+        ],
+        "sourceFileIds": [],
+        "createdAt": "2026-11-30T19:15:00.000Z",
+        "updatedAt": "2026-11-30T19:15:00.000Z"
+      },
+      {
+        "id": "notebook-demo-001",
+        "title": "My Data Structures Notebook",
+        "visibility": "private",
+        "subjectTag": null,
+        "ownerId": "user-demo-001",
+        "sourcePostIds": [],
+        "sourceFileIds": [
+          "file-demo-001"
+        ],
+        "createdAt": "2026-11-30T19:25:00.000Z",
+        "updatedAt": "2026-11-30T19:25:00.000Z"
+      }
+    ],
+    "profileSections": {
+      "savedPostIds": [],
+      "authoredPostIds": [
+        "post-demo-001"
+      ],
+      "uploadedFileIds": [
+        "file-demo-001",
+        "file-demo-002"
+      ]
+    },
+    "likedPostIds": [],
+    "chats": [
+      {
+        "id": "chat-today",
+        "title": "Reviewing recursion examples",
+        "updatedAt": "2026-11-30T19:20:00.000Z",
+        "messages": []
+      },
+      {
+        "id": "chat-yesterday",
+        "title": "Preparing for statistics quiz",
+        "updatedAt": "2026-11-29T19:54:00.000Z",
+        "messages": []
+      },
+      {
+        "id": "chat-older",
+        "title": "Big-O notation explained",
+        "updatedAt": "2026-11-25T19:39:00.000Z",
+        "messages": []
+      }
+    ]
+  }
+}

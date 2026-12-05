@@ -57,7 +57,14 @@ const en = {
   confirmCourseRemoval: 'Confirm course removal', confirmCourseRemovalHelp: 'Ask before removing a course.',
   localAccount: 'Local account', localAccountHelp: 'This workspace is stored on this device; no online account is connected.',
   editProfile: 'Edit profile', resetSettings: 'Reset settings', resetSettingsHelp: 'Restore all preferences to their defaults.',
-  reset: 'Reset', savedOnDevice: 'Preferences are saved on this device.',
+  reset: 'Reset',   savedOnDevice: 'Preferences are saved on this device.',
+  post: 'POST',
+  studyResource: 'STUDY RESOURCE',
+  moreFromYourFeed: 'MORE FROM YOUR FEED',
+  share: 'Share',
+  savePost: 'Save',
+  saved: 'Saved',
+  download: 'Download',
 }
 
 export default en

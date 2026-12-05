@@ -35,11 +35,12 @@ import type {
   SettingsSection,
   StudyFile,
 } from './types'
-import { formatSize } from './utils/format'
+import { formatSize, formatStorageCapacity } from './utils/format'
 import { getAskGreeting, getGreeting } from './utils/greetings'
 import { readSavedChatSessions } from './storage/chatHistory'
 import { defaultPreferences, readSavedPreferences } from './storage/preferences'
 import { readSavedProfile } from './storage/profile'
+import { setAccessTokenFromResult, postAuth, type AuthResult } from './auth'
 
 const emptyCourseForm: CourseForm = { code: '', title: '', instructor: '' }
 const courseColors: Course['color'][] = ['blue', 'purple', 'green']
@@ -178,6 +179,20 @@ function App() {
   useEffect(() => {
     const intervalId = window.setInterval(() => setNow(new Date()), 60_000)
     return () => window.clearInterval(intervalId)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    postAuth<AuthResult>('/api/auth/refresh')
+      .then((result) => {
+        if (!cancelled) setAccessTokenFromResult(result)
+      })
+      .catch(() => {
+        // No refresh cookie means the user remains signed out.
+      })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   useEffect(() => {
@@ -337,7 +352,7 @@ function App() {
     const input = event.currentTarget
     const batchSize = selectedFiles.reduce((size, file) => size + file.size, 0)
     if (storageUsed + pendingUploadBytes.current + batchSize > storageLimit) {
-      setStatus(`Not enough storage. You have ${formatSize(storageRemaining)} remaining out of 1 GB.`)
+      setStatus(`Not enough storage. You have ${formatStorageCapacity(storageRemaining)} remaining out of 1 GB.`)
       input.value = ''
       return
     }
@@ -368,7 +383,7 @@ function App() {
         return { id, file, courseCode, url, uploadedAt: date }
       })
       setFiles((current) => [...uploadedFiles, ...current])
-      setStatus(`${uploadedFiles.length} file${uploadedFiles.length === 1 ? '' : 's'} saved. ${formatSize(storageLimit - storageUsed - batchSize)} of 1 GB remaining.`)
+      setStatus(`${uploadedFiles.length} file${uploadedFiles.length === 1 ? '' : 's'} saved. ${formatStorageCapacity(storageLimit - storageUsed - batchSize)} of 1 GB remaining.`)
     } catch (error) {
       setStatus(`Files could not be saved: ${error instanceof Error ? error.message : 'Unknown storage error.'}`)
     } finally {
@@ -561,7 +576,7 @@ function App() {
           >
             <span style={{ width: `${storagePercent}%` }} />
           </div>
-          <p>{formatSize(storageUsed)} used <span>·</span> {formatSize(storageRemaining)} free</p>
+          <p>{formatSize(storageUsed)} used <span>·</span> {formatStorageCapacity(storageRemaining)} free</p>
         </button>
 
         <div className="sidebar-note">
@@ -652,7 +667,7 @@ function App() {
                 <span>{text.usedOf}</span>
               </div>
               <div>
-                <strong>{formatSize(storageRemaining)}</strong>
+                <strong>{formatStorageCapacity(storageRemaining)}</strong>
                 <span>{text.available}</span>
               </div>
             </div>
@@ -854,6 +869,7 @@ function App() {
 
         {(activeSection === 'feed' || activeSection === 'repository-create' || activeSection === 'repository-files') && (
           <Feed
+            text={text}
             requestedAction={activeSection === 'repository-create' ? 'create-repository' : activeSection === 'repository-files' ? 'add-files' : null}
             onActionHandled={() => { window.location.hash = 'feed' }}
           />
@@ -888,7 +904,7 @@ function App() {
             workspaceLoaded={workspaceLoaded}
             workspaceLoadError={workspaceLoadError}
             storageRemaining={storageRemaining}
-            storageRemainingLabel={formatSize(storageRemaining)}
+            storageRemainingLabel={formatStorageCapacity(storageRemaining)}
             storageUsedLabel={formatSize(storageUsed)}
             storagePercent={storagePercent}
             courses={courses}
@@ -924,7 +940,7 @@ function App() {
             settingsSection={settingsSection}
             courses={courses}
             storageUsed={formatSize(storageUsed)}
-            storageRemaining={formatSize(storageRemaining)}
+            storageRemaining={formatStorageCapacity(storageRemaining)}
             onSectionChange={setSettingsSection}
             onPreferencesChange={updatePreferences}
             onAnswerStyleChange={(value) => {
