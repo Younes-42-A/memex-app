@@ -156,3 +156,40 @@
     width: 100%;
   }
 }
+
+.feed-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.feed-save-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.feed-save-button:hover {
+  border-color: var(--border-accent);
+  color: var(--text-accent);
+}
+
+.feed-save-button.saved {
+  border-color: var(--border-accent);
+  background: var(--surface-selected);
+  color: var(--text-accent);
+}
+
+.feed-save-icon svg {
+  width: 11px;
+  height: 11px;
+}

@@ -347,8 +347,8 @@
 }
 
 .sidebar-profile .avatar {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
 }
 
 .sidebar-profile-info {
@@ -359,11 +359,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.sidebar-profile-chevron {
-  color: var(--muted);
-  font-size: 16px;
 }
 
 .main-content {

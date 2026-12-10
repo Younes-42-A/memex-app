@@ -1,4 +1,4 @@
-/* Dialog for editing the profile name, photo, email, and bio. */
+/* Side panel for editing the profile name, photo, and bio. */
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { interfaceText } from '../i18n'
 import type { Profile as ProfileData } from '../types'
@@ -21,6 +21,8 @@ export default function ProfileEditModal({ text, profile, onClose, onSave }: Pro
 
   useEffect(() => {
     closeButtonRef.current?.focus()
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -45,7 +47,10 @@ export default function ProfileEditModal({ text, profile, onClose, onSave }: Pro
     }
 
     document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = previousOverflow
+    }
   }, [onClose])
 
   function updateDraft(changes: Partial<ProfileData>) {
@@ -53,7 +58,8 @@ export default function ProfileEditModal({ text, profile, onClose, onSave }: Pro
     setError('')
   }
 
-  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {    const photo = event.target.files?.[0]
+  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const photo = event.target.files?.[0]
     event.target.value = ''
     if (!photo) return
     if (!photo.type.startsWith('image/')) {
@@ -72,7 +78,8 @@ export default function ProfileEditModal({ text, profile, onClose, onSave }: Pro
         return
       }
       setDraft((current) => ({ ...current, photo: reader.result as string }))
-      setError('')    })
+      setError('')
+    })
     reader.addEventListener('error', () => setError(text.photoReadFailed))
     reader.readAsDataURL(photo)
   }
@@ -80,16 +87,11 @@ export default function ProfileEditModal({ text, profile, onClose, onSave }: Pro
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = draft.name.trim()
-    const email = draft.email.trim()
     if (!name) {
       setError(text.nameRequired)
       return
     }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError(text.emailInvalid)
-      return
-    }
-    onSave({ name, email, bio: draft.bio, photo: draft.photo })
+    onSave({ name, bio: draft.bio, photo: draft.photo })
   }
 
   const previewName = draft.name.trim() || text.student
@@ -109,11 +111,7 @@ export default function ProfileEditModal({ text, profile, onClose, onSave }: Pro
         aria-labelledby="profile-edit-title"
       >
         <header className="profile-edit-header">
-          <div>
-            <p className="section-kicker">{text.yourStory}</p>
-            <h2 id="profile-edit-title">{text.editProfile}</h2>
-            <p>{text.editProfileIntro}</p>
-          </div>
+          <h2 id="profile-edit-title">{text.editProfile}</h2>
           <button
             ref={closeButtonRef}
             className="profile-edit-close"
@@ -126,17 +124,16 @@ export default function ProfileEditModal({ text, profile, onClose, onSave }: Pro
         </header>
 
         <form onSubmit={handleSubmit} noValidate>
-          <div className="profile-edit-photo">
-            <span className="profile-avatar profile-edit-avatar">
-              {draft.photo
-                ? <img src={draft.photo} alt="" />
-                : <span aria-hidden="true">{previewName.charAt(0)}</span>}
-            </span>
-            <div className="profile-edit-photo-actions">
-              <strong>{text.profilePicture}</strong>
-              <div className="profile-photo-actions">
+          <div className="profile-edit-body">
+            <div className="profile-edit-photo">
+              <span className="profile-avatar profile-edit-avatar">
+                {draft.photo
+                  ? <img src={draft.photo} alt="" />
+                  : <span aria-hidden="true">{previewName.charAt(0)}</span>}
+              </span>
+              <div className="profile-edit-photo-actions">
                 <button
-                  className="primary-button"
+                  className="profile-edit-photo-button"
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
                 >
@@ -144,64 +141,52 @@ export default function ProfileEditModal({ text, profile, onClose, onSave }: Pro
                 </button>
                 {draft.photo && (
                   <button
-                    className="text-button"
+                    className="profile-edit-photo-remove"
                     type="button"
                     onClick={() => updateDraft({ photo: '' })}
                   >
                     {text.removePhoto}
                   </button>
                 )}
+                <input
+                  ref={photoInputRef}
+                  className="visually-hidden"
+                  type="file"
+                  accept="image/*"
+                  aria-label={text.profilePicture}
+                  onChange={handlePhotoChange}
+                />
               </div>
-              <input
-                ref={photoInputRef}
-                className="visually-hidden"
-                type="file"
-                accept="image/*"
-                aria-label={text.profilePicture}
-                onChange={handlePhotoChange}
-              />
-              <small className="profile-help">{text.imageHelp}</small>
             </div>
+
+            <label className="profile-edit-field">
+              <span>{text.name}</span>
+              <input
+                type="text"
+                value={draft.name}
+                maxLength={60}
+                placeholder={text.namePlaceholder}
+                autoComplete="name"
+                dir="auto"
+                onChange={(event) => updateDraft({ name: event.target.value })}
+              />
+            </label>
+
+            <label className="profile-edit-field">
+              <span>{text.bio}</span>
+              <textarea
+                value={draft.bio}
+                maxLength={300}
+                rows={3}
+                placeholder={text.tellAboutYourself}
+                dir="auto"
+                onChange={(event) => updateDraft({ bio: event.target.value })}
+              />
+              <small className="profile-edit-count">{draft.bio.length}/300</small>
+            </label>
+
+            {error && <p className="profile-edit-error" role="alert">{error}</p>}
           </div>
-
-          <label className="profile-edit-field">
-            <span>{text.name}</span>
-            <input
-              type="text"
-              value={draft.name}
-              maxLength={60}
-              placeholder={text.namePlaceholder}
-              autoComplete="name"
-              onChange={(event) => updateDraft({ name: event.target.value })}
-            />
-          </label>
-
-          <label className="profile-edit-field">
-            <span>{text.email}</span>
-            <input
-              type="email"
-              value={draft.email}
-              maxLength={120}
-              placeholder={text.emailPlaceholder}
-              autoComplete="email"
-              onChange={(event) => updateDraft({ email: event.target.value })}
-            />
-            <small>{text.emailHelp}</small>
-          </label>
-
-          <label className="profile-edit-field">
-            <span>{text.bio}</span>
-            <textarea
-              value={draft.bio}
-              maxLength={300}
-              rows={4}
-              placeholder={text.tellAboutYourself}
-              onChange={(event) => updateDraft({ bio: event.target.value })}
-            />
-            <small className="profile-edit-count">{draft.bio.length}/300</small>
-          </label>
-
-          {error && <p className="profile-edit-error" role="alert">{error}</p>}
 
           <footer className="profile-edit-actions">
             <button className="profile-edit-cancel" type="button" onClick={onClose}>

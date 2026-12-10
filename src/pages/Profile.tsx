@@ -1,68 +1,187 @@
-/* Renders the profile overview and opens the edit-profile dialog. */
-import { useState } from 'react'
+/* Instagram-style profile: header, stats, Posts/Saved tabs, and post grid. */
+import { useEffect, useMemo, useState } from 'react'
+import { feedItems } from '../data/feedItems'
 import type { interfaceText } from '../i18n'
 import type { Profile as ProfileData } from '../types'
-import ProfileEditModal from '../components/ProfileEditModal'
+import { loadRepositories } from '../workspaceStorage'
+import type { StoredRepository } from '../workspaceStorage'
 
 type ProfileProps = {
   text: typeof interfaceText.en
   username: string
   profile: ProfileData
-  onUpdateProfile: (changes: Partial<ProfileData>) => void
+  savedPostIds: string[]
+  courseCount: number
+  onEditProfile: () => void
+  onToggleSavePost: (id: string) => void
+}
+
+type ProfilePost = {
+  id: string
+  name: string
+  description: string
+  language: string
 }
 
 export default function Profile({
   text,
   username,
   profile,
-  onUpdateProfile,
+  savedPostIds,
+  courseCount,
+  onEditProfile,
+  onToggleSavePost,
 }: ProfileProps) {
-  const [editing, setEditing] = useState(false)
+  const [tab, setTab] = useState<'posts' | 'saved'>('posts')
+  const [repositories, setRepositories] = useState<StoredRepository[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    loadRepositories()
+      .then(({ repositories: savedRepositories }) => {
+        if (!cancelled) setRepositories(savedRepositories)
+      })
+      .catch(() => {
+        /* The static feed still renders if stored repositories cannot load. */
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const userPosts = useMemo<ProfilePost[]>(
+    () => repositories.map((repository) => ({
+      id: repository.id,
+      name: repository.name,
+      description: repository.description,
+      language: repository.language,
+    })),
+    [repositories],
+  )
+  const allPosts = useMemo<ProfilePost[]>(
+    () => [
+      ...feedItems.map((item) => ({
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        language: item.language,
+      })),
+      ...userPosts,
+    ],
+    [userPosts],
+  )
+  const savedPosts = useMemo(
+    () => allPosts.filter((post) => savedPostIds.includes(post.id)),
+    [allPosts, savedPostIds],
+  )
+  const visiblePosts = tab === 'saved' ? savedPosts : userPosts
   const displayName = profile.name || username
+  const showDisplayName = profile.name && profile.name !== username
 
   return (
     <section className="content-section profile-section" aria-labelledby="profile-title">
-      <div className="section-heading">
-        <div>
-          <p className="section-kicker">{text.yourStory}</p>
-          <h2 id="profile-title">{text.profile}</h2>
+      <div className="ig-profile">
+        <div className="ig-avatar">
+          {profile.photo
+            ? <img src={profile.photo} alt={`${displayName}'s profile`} />
+            : <span aria-hidden="true">{displayName.charAt(0)}</span>}
         </div>
-        <button className="primary-button" type="button" onClick={() => setEditing(true)}>
+
+        <h2 className="ig-username" id="profile-title">{username}</h2>
+
+        <button className="ig-edit-button" type="button" onClick={onEditProfile}>
           {text.editProfile}
+        </button>
+
+        <ul className="ig-stats">
+          <li><strong>{userPosts.length}</strong><span>{text.posts}</span></li>
+          <li><strong>{savedPosts.length}</strong><span>{text.saved}</span></li>
+          <li><strong>{courseCount}</strong><span>{text.coursesStat}</span></li>
+        </ul>
+
+        {showDisplayName && <p className="ig-display-name"><bdi>{profile.name}</bdi></p>}
+        <p className="ig-bio"><bdi>{profile.bio || text.noBio}</bdi></p>
+      </div>
+
+      <div className="ig-tabs" role="tablist" aria-label={text.profile}>
+        <button
+          className={`ig-tab${tab === 'posts' ? ' active' : ''}`}
+          id="ig-tab-posts"
+          type="button"
+          role="tab"
+          aria-selected={tab === 'posts'}
+          aria-controls="ig-panel"
+          onClick={() => setTab('posts')}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+            <rect x="14" y="14" width="7" height="7" rx="1" />
+          </svg>
+          {text.posts}
+        </button>
+        <button
+          className={`ig-tab${tab === 'saved' ? ' active' : ''}`}
+          id="ig-tab-saved"
+          type="button"
+          role="tab"
+          aria-selected={tab === 'saved'}
+          aria-controls="ig-panel"
+          onClick={() => setTab('saved')}
+        >
+          <svg viewBox="0 0 24 24" fill={tab === 'saved' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z" />
+          </svg>
+          {text.saved}
         </button>
       </div>
 
-      <div className="profile-card">
-        <div className="profile-header">
-          <div className="profile-avatar">
-            {profile.photo
-              ? <img src={profile.photo} alt={`${displayName}'s profile`} />
-              : <span aria-hidden="true">{displayName.charAt(0)}</span>}
+      <div
+        className="ig-panel"
+        id="ig-panel"
+        role="tabpanel"
+        aria-labelledby={tab === 'posts' ? 'ig-tab-posts' : 'ig-tab-saved'}
+      >
+        {visiblePosts.length > 0 ? (
+          <div className="ig-grid">
+            {visiblePosts.map((post) => (
+              <article className="ig-tile" key={post.id}>
+                <span className="ig-tile-initial" aria-hidden="true">
+                  {post.name.charAt(0).toUpperCase()}
+                </span>
+                <span className="ig-tile-language">{post.language}</span>
+                <div className="ig-tile-body">
+                  <h3><bdi>{post.name}</bdi></h3>
+                  <p><bdi>{post.description}</bdi></p>
+                </div>
+                {tab === 'saved' && (
+                  <button
+                    className="ig-tile-remove"
+                    type="button"
+                    aria-label={`${text.unsavePost}: ${post.name}`}
+                    title={text.unsavePost}
+                    onClick={() => onToggleSavePost(post.id)}
+                  >
+                    ×
+                  </button>
+                )}
+              </article>
+            ))}
           </div>
-          <div className="profile-identity">
-            <h3>{displayName}</h3>
-            <p>{profile.email || text.student}</p>
-            <small className="profile-help">{text.profileHelp}</small>
+        ) : tab === 'saved' ? (
+          <div className="ig-empty">
+            <strong>{text.noSavedPosts}</strong>
+            <p>{text.noSavedPostsHelp}</p>
+            <a href="#feed">{text.browseFeed}</a>
           </div>
-        </div>
-
-        <div className="profile-bio">
-          <span>{text.bio}</span>
-          <p>{profile.bio || text.noBio}</p>
-        </div>
+        ) : (
+          <div className="ig-empty">
+            <strong>{text.noPosts}</strong>
+            <p>{text.noPostsHelp}</p>
+          </div>
+        )}
       </div>
-
-      {editing && (
-        <ProfileEditModal
-          text={text}
-          profile={profile}
-          onClose={() => setEditing(false)}
-          onSave={(changes) => {
-            onUpdateProfile(changes)
-            setEditing(false)
-          }}
-        />
-      )}
     </section>
   )
 }

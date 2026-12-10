@@ -15,6 +15,7 @@ import {
 } from './workspaceStorage'
 import type { StoredFile } from './workspaceStorage'
 import ChatSettingsModal, { type ChatSettings } from './components/ChatSettingsModal'
+import ProfileEditModal from './components/ProfileEditModal'
 import type { ChatSession } from './components/ChatSidebarWithHistory'
 import Dashboard from './pages/Dashboard'
 import Courses from './pages/Courses'
@@ -40,6 +41,7 @@ import { getAskGreeting, getGreeting } from './utils/greetings'
 import { readSavedChatSessions } from './storage/chatHistory'
 import { defaultPreferences, readSavedPreferences } from './storage/preferences'
 import { readSavedProfile } from './storage/profile'
+import { readSavedPostIds, writeSavedPostIds } from './storage/savedPosts'
 
 const emptyCourseForm: CourseForm = { code: '', title: '', instructor: '' }
 const courseColors: Course['color'][] = ['blue', 'purple', 'green']
@@ -72,6 +74,9 @@ function App() {
   const [preferences, setPreferences] = useState(savedSettings.preferences)
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('appearance')
   const [profile, setProfile] = useState(savedProfile.profile)
+  const [savedPostIds, setSavedPostIds] = useState<string[]>(readSavedPostIds)
+  const savedPostIdsRef = useRef(savedPostIds)
+  const [profileEditorOpen, setProfileEditorOpen] = useState(false)
   const [activeSection, setActiveSection] = useState<PageName>(() => getPageFromHash(savedSettings.preferences.homePage))
   const [askPrompt, setAskPrompt] = useState('')
   const [chatAttachments, setChatAttachments] = useState<Array<{ id: string; file: File }>>([])
@@ -264,6 +269,20 @@ function App() {
       window.localStorage.setItem('memex-profile', JSON.stringify(nextProfile))
     } catch {
       setStatus('Your profile changed, but could not be saved in this browser.')
+    }
+  }
+
+  function toggleSavedPost(id: string) {
+    const currentIds = savedPostIdsRef.current
+    const nextIds = currentIds.includes(id)
+      ? currentIds.filter((savedId) => savedId !== id)
+      : [...currentIds, id]
+    savedPostIdsRef.current = nextIds
+    setSavedPostIds(nextIds)
+    try {
+      writeSavedPostIds(nextIds)
+    } catch {
+      setStatus(text.savedPostsSaveFailed)
     }
   }
 
@@ -563,7 +582,6 @@ function App() {
               <strong>{profileName}</strong>
               <small>{text.student}</small>
             </span>
-            <span className="sidebar-profile-chevron" aria-hidden="true">⌄</span>
           </button>
           {profilePopoverOpen && (
             <section className="profile-popover" role="dialog" aria-label={`${profileName}'s profile preview`}>
@@ -577,16 +595,32 @@ function App() {
                 </div>
               </div>
               <p className="profile-popover-bio">{profile.bio || text.noBio}</p>
-              <button
-                className="profile-popover-link"
-                type="button"
-                onClick={() => {
-                  setProfilePopoverOpen(false)
-                  window.location.hash = 'profile'
-                }}
-              >
-                View profile <span aria-hidden="true">→</span>
-              </button>
+              <div className="profile-popover-actions">
+                <button
+                  className="profile-popover-edit"
+                  type="button"
+                  onClick={() => {
+                    setProfilePopoverOpen(false)
+                    setProfileEditorOpen(true)
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3Z" />
+                    <path d="m13.5 6.5 3 3" />
+                  </svg>
+                  {text.editProfile}
+                </button>
+                <button
+                  className="profile-popover-link"
+                  type="button"
+                  onClick={() => {
+                    setProfilePopoverOpen(false)
+                    window.location.hash = 'profile'
+                  }}
+                >
+                  View profile <span aria-hidden="true">→</span>
+                </button>
+              </div>
             </section>
           )}
         </div>
@@ -828,7 +862,9 @@ function App() {
         {(activeSection === 'feed' || activeSection === 'repository-create' || activeSection === 'repository-files') && (
           <Feed
             requestedAction={activeSection === 'repository-create' ? 'create-repository' : activeSection === 'repository-files' ? 'add-files' : null}
+            savedPostIds={savedPostIds}
             onActionHandled={() => { window.location.hash = 'feed' }}
+            onToggleSave={toggleSavedPost}
           />
         )}
 
@@ -879,10 +915,10 @@ function App() {
             text={text}
             username={username}
             profile={profile}
-            onUpdateProfile={(changes) => {
-              updateProfile(changes)
-              setStatus(text.profileUpdated)
-            }}
+            savedPostIds={savedPostIds}
+            courseCount={courses.length}
+            onEditProfile={() => setProfileEditorOpen(true)}
+            onToggleSavePost={toggleSavedPost}
           />
         )}
 
@@ -921,6 +957,18 @@ function App() {
             onSave={(nextSettings) => {
               setChatSettings(nextSettings)
               return true
+            }}
+          />
+        )}
+        {profileEditorOpen && (
+          <ProfileEditModal
+            text={text}
+            profile={profile}
+            onClose={() => setProfileEditorOpen(false)}
+            onSave={(changes) => {
+              updateProfile(changes)
+              setStatus(text.profileUpdated)
+              setProfileEditorOpen(false)
             }}
           />
         )}

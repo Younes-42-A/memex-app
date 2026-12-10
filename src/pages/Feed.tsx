@@ -12,12 +12,14 @@ export type FeedAction = 'create-repository' | 'add-files'
 
 type FeedProps = {
   requestedAction: FeedAction | null
+  savedPostIds: string[]
   onActionHandled: () => void
+  onToggleSave: (id: string) => void
 }
 
 const emptyRepository = { name: '', description: '', language: '' }
 
-export default function Feed({ requestedAction, onActionHandled }: FeedProps) {
+export default function Feed({ requestedAction, savedPostIds, onActionHandled, onToggleSave }: FeedProps) {
   const [query, setQuery] = useState('')
   const [answer, setAnswer] = useState('')
   const [loading, setLoading] = useState(false)
@@ -226,13 +228,29 @@ export default function Feed({ requestedAction, onActionHandled }: FeedProps) {
           <div className="feed-grid">
             {results.map((item) => {
               const fileCount = repositoryFiles.filter((file) => file.repositoryId === item.id).length
+              const isSaved = savedPostIds.includes(item.id)
               return (
                 <article className="feed-card" key={item.id}>
                   <h2>{item.name}</h2>
                   <p>{item.description}</p>
                   <footer>
                     <span>{item.language}</span>
-                    <span>★ {item.stars}</span>
+                    <span className="feed-card-meta">
+                      <span>★ {item.stars}</span>
+                      <button
+                        className={`feed-save-button${isSaved ? ' saved' : ''}`}
+                        type="button"
+                        aria-pressed={isSaved}
+                        onClick={() => onToggleSave(item.id)}
+                      >
+                        <span className="feed-save-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill={isSaved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+                            <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z" />
+                          </svg>
+                        </span>
+                        {isSaved ? 'Saved' : 'Save'}
+                      </button>
+                    </span>
                   </footer>
                   {fileCount > 0 && (
                     <p className="feed-file-count">{fileCount} file{fileCount === 1 ? '' : 's'} added</p>
