@@ -83,7 +83,7 @@ class UserUpdate(CamelModel):
 
 class AuthResponse(CamelModel):
     access_token: str
-    refresh_token: str
+    refresh_token: Optional[str] = None  # filled once we add the refresh_tokens table
     token_type: str = "bearer"
     user: UserOut
 
