@@ -60,7 +60,11 @@ function loadGoogleScript() {
   return googleScriptPromise;
 }
 
-const LoginPage = () => {
+type LoginPageProps = {
+  onAuthenticated: () => void
+}
+
+const LoginPage = ({ onAuthenticated }: LoginPageProps) => {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
@@ -74,11 +78,6 @@ const LoginPage = () => {
   const googleContainerRef = useRef<HTMLDivElement>(null);
 
   const isSignUp = mode === "signup";
-
-  const completeSignIn = (result: AuthResult) => {
-    setAccessTokenFromResult(result);
-    window.location.assign("/");
-  };
 
   useEffect(() => {
     if (googleInitialized.current) return;
@@ -103,7 +102,8 @@ const LoginPage = () => {
                 "/api/auth/google",
                 { idToken: response.credential },
               );
-              completeSignIn(result);
+              setAccessTokenFromResult(result);
+              onAuthenticated();
             } catch (error) {
               setAuthStatus(error instanceof Error ? error.message : "Google sign-in failed.");
             } finally {
@@ -127,7 +127,7 @@ const LoginPage = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [onAuthenticated]);
 
   const switchMode = (nextMode: "login" | "signup") => {
     setMode(nextMode);
@@ -148,7 +148,7 @@ const LoginPage = () => {
     setPasswordError(message);
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setAuthStatus("");
 
@@ -157,22 +157,7 @@ const LoginPage = () => {
       return;
     }
 
-    setLoading(true);
-    try {
-      const result = isSignUp
-        ? await postAuth<AuthResult>("/api/auth/register", {
-            fullName,
-            username,
-            email,
-            password,
-          })
-        : await postAuth<AuthResult>("/api/auth/login", { email, password });
-      completeSignIn(result);
-    } catch (error) {
-      setAuthStatus(error instanceof Error ? error.message : "Authentication failed.");
-    } finally {
-      setLoading(false);
-    }
+    setAuthStatus("Password authentication is not available from the current backend.");
   };
 
   return (
