@@ -40,7 +40,6 @@ import { getAskGreeting, getGreeting } from './utils/greetings'
 import { readSavedChatSessions } from './storage/chatHistory'
 import { defaultPreferences, readSavedPreferences } from './storage/preferences'
 import { readSavedProfile } from './storage/profile'
-import { setAccessTokenFromResult, postAuth, type AuthResult } from './auth'
 
 const emptyCourseForm: CourseForm = { code: '', title: '', instructor: '' }
 const courseColors: Course['color'][] = ['blue', 'purple', 'green']
@@ -179,20 +178,6 @@ function App() {
   useEffect(() => {
     const intervalId = window.setInterval(() => setNow(new Date()), 60_000)
     return () => window.clearInterval(intervalId)
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    postAuth<AuthResult>('/api/auth/refresh')
-      .then((result) => {
-        if (!cancelled) setAccessTokenFromResult(result)
-      })
-      .catch(() => {
-        // No refresh cookie means the user remains signed out.
-      })
-    return () => {
-      cancelled = true
-    }
   }, [])
 
   useEffect(() => {

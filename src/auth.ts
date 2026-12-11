@@ -1,37 +1,39 @@
-let accessToken: string | null = null;
+import { ApiError, apiRequest, setAccessToken as setClientAccessToken } from './lib/apiClient'
+
+export { getAccessToken, setAccessToken } from './lib/apiClient'
 
 export type AuthResult = {
-  accessToken?: string;
-  token?: string;
-  user?: unknown;
-};
-
-export function getAccessToken() {
-  return accessToken;
+  accessToken: string
+  refreshToken?: string | null
+  tokenType?: string
+  user: unknown
 }
 
-export function setAccessToken(token: string | null) {
-  accessToken = token;
+export type GoogleLoginRequest = {
+  idToken: string
 }
 
-export async function postAuth<T>(url: string, body?: unknown): Promise<T> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    credentials: "include",
-    body: body ? JSON.stringify(body) : undefined,
-  });
-
-  const result = await response.json().catch(() => null) as (T & { message?: string; error?: string }) | null;
-  if (!response.ok) {
-    const message = result?.message || result?.error || "Authentication failed.";
-    throw new Error(message);
-  }
-  return (result ?? {}) as T;
+export async function postAuth<TResponse, TRequest = unknown>(
+  url: string,
+  body?: TRequest,
+): Promise<TResponse> {
+  return apiRequest<TResponse>(url, {
+    method: 'POST',
+    json: body,
+  })
 }
 
 export function setAccessTokenFromResult(result: AuthResult) {
-  const token = result.accessToken || result.token;
-  setAccessToken(typeof token === "string" ? token : null);
-  return token;
+  const token = result.accessToken
+  if (typeof token !== 'string' || token.trim() === '') {
+    setClientAccessToken(null)
+    throw new ApiError(
+      'Authentication response did not include an access token.',
+      0,
+      'INVALID_RESPONSE',
+      result,
+    )
+  }
+  setClientAccessToken(token)
+  return token
 }

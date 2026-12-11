@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { postAuth, setAccessTokenFromResult, type AuthResult } from "../auth";
+import {
+  postAuth,
+  setAccessTokenFromResult,
+  type AuthResult,
+  type GoogleLoginRequest,
+} from "../auth";
 
 declare global {
   interface Window {
@@ -94,9 +99,10 @@ const LoginPage = () => {
             setLoading(true);
             setAuthStatus("");
             try {
-              const result = await postAuth<AuthResult>("/api/auth/google", {
-                credential: response.credential,
-              });
+              const result = await postAuth<AuthResult, GoogleLoginRequest>(
+                "/api/auth/google",
+                { idToken: response.credential },
+              );
               completeSignIn(result);
             } catch (error) {
               setAuthStatus(error instanceof Error ? error.message : "Google sign-in failed.");
