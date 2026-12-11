@@ -20,7 +20,7 @@ SCRIPT = """
     google.accounts.id.initialize({
       client_id: "__CLIENT_ID__",
       callback: async (response) => {
-        const res = await fetch("/api/auth/google", {
+        const res = await fetch("__API__/auth/google", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ idToken: response.credential }),
@@ -50,4 +50,4 @@ def build_docs_page() -> str:
         swagger_ui_parameters={"persistAuthorization": True},
     ).body.decode()
     page = page.replace('<div id="swagger-ui">', BAR + '<div id="swagger-ui">')
-    return page.replace("</body>", SCRIPT.replace("__CLIENT_ID__", Config.GOOGLE_CLIENT_ID or "") + "</body>")
+    return page.replace("</body>", SCRIPT.replace("__CLIENT_ID__", Config.GOOGLE_CLIENT_ID or "").replace("__API__", Config.API_PREFIX) + "</body>")

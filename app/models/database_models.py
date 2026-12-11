@@ -61,6 +61,10 @@ class User(Base):
                                                  server_onupdate=FetchedValue())
     last_login_at: Mapped[Optional[datetime]]
 
+    @property
+    def has_password(self) -> bool:
+        return self.password_hash is not None
+
 
 class Course(Base):
     __tablename__ = "courses"

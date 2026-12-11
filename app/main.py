@@ -10,10 +10,12 @@ from models.database_models import User
 from db.session import get_db
 from docs_page import build_docs_page
 
+# docs_url=None because we serve our own /docs (swagger + google button)
 app = FastAPI(title="Memex API", version="1.0.0", docs_url=None)
-app.include_router(auth.router)
-app.include_router(users.router)
+app.include_router(auth.router, prefix=Config.API_PREFIX)
+app.include_router(users.router, prefix=Config.API_PREFIX)
 
+# lets the frontend (ALLOWED_ORIGINS in .env) call this api from the browser
 app.add_middleware(
     CORSMiddleware,
     allow_origins=Config.ALLOWED_ORIGINS,

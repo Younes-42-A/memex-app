@@ -39,6 +39,28 @@ class GoogleLoginRequest(CamelModel):
     id_token: str
 
 
+class ForgotPasswordRequest(CamelModel):
+    email: Email
+
+
+class ResetPasswordRequest(CamelModel):
+    token: str
+    new_password: Password
+
+
+class ChangePasswordRequest(CamelModel):
+    current_password: str
+    new_password: Password
+
+
+class SetPasswordRequest(CamelModel):
+    new_password: Password
+
+
+class Message(CamelModel):
+    message: str
+
+
 # ---------- users ----------
 class UserPublic(CamelModel):
     # what other people can see about a user
@@ -53,6 +75,7 @@ class UserOut(UserPublic):
     email: str
     role: str
     email_verified: bool
+    has_password: bool  # false for google-only accounts
     home_page: str
     density: str
     theme: str
