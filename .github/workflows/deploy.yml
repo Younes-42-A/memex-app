@@ -1,0 +1,12 @@
+name: Deploy to Render
+on:
+  push:
+    branches:
+      - Memex-Backend
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy
+        run: curl -X POST "https://api.render.com/deploy/srv-dcdv3nl6e07s73afodag?key=bJqhdqXn5cU"
