@@ -39,3 +39,9 @@ def new_reset_token() -> tuple[str, str]:
     """(token that goes in the email link, hash that we keep in the db)"""
     token = secrets.token_urlsafe(32)
     return token, hash_token(token)
+
+
+def new_refresh_token() -> tuple[str, str]:
+    """(token for the cookie, hash that we keep in the db)"""
+    token = secrets.token_urlsafe(48)
+    return token, hash_token(token)

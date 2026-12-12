@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 from typing import Optional
 
@@ -135,3 +136,19 @@ class File(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     post: Mapped[Optional["FeedPost"]] = relationship(back_populates="files")
+
+
+class RefreshToken(Base):
+    """One row per login session. We only keep the hash of the token."""
+    __tablename__ = "refresh_tokens"
+    __table_args__ = (Index("refresh_tokens_user_idx", "user_id"),
+                      Index("refresh_tokens_family_idx", "family_id"))
+
+    id: Mapped[int] = pk()
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    family_id: Mapped[uuid.UUID] = mapped_column(Uuid)  # every rotation of one login shares this
+    expires_at: Mapped[datetime]
+    revoked_at: Mapped[Optional[datetime]]
+    user_agent: Mapped[Optional[str]] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

@@ -106,7 +106,6 @@ class UserUpdate(CamelModel):
 
 class AuthResponse(CamelModel):
     access_token: str
-    refresh_token: Optional[str] = None  # filled once we add the refresh_tokens table
     token_type: str = "bearer"
     user: UserOut
 
@@ -185,3 +184,12 @@ class PostOut(CamelModel):
     liked_by_me: bool = False  # filled in the route, not a db column
     saved_by_me: bool = False
     created_at: datetime
+
+
+class TokenResponse(CamelModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class Detail(CamelModel):
+    detail: str  # shape of every error: {"detail": "message"}

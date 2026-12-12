@@ -18,6 +18,10 @@ class Config:
     BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL")  # must be a verified sender in brevo
     BREVO_SENDER_NAME = os.getenv("BREVO_SENDER_NAME", "Memex")
 
+    # refresh cookie. locally (http) set COOKIE_SECURE=false in .env
+    COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true").lower() == "true"
+    COOKIE_SAMESITE = "none" if COOKIE_SECURE else "lax"
+
     # change this one line to move every route to a new version (e.g. /api/v2)
     API_PREFIX = "/api/v1"
 

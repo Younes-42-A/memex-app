@@ -19,6 +19,7 @@ app.include_router(users.router, prefix=Config.API_PREFIX)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=Config.ALLOWED_ORIGINS,
+    allow_credentials=True,  # needed for the refresh cookie
     allow_methods=["*"],
     allow_headers=["*"],
 )
