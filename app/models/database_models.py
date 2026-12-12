@@ -4,7 +4,7 @@ from typing import Optional
 
 from sqlalchemy import (BigInteger, Boolean, CheckConstraint, DateTime, FetchedValue,
                         ForeignKey, Identity, Index, Integer, String, Text,
-                        UniqueConstraint, func, text)
+                        UniqueConstraint, Uuid, func, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
