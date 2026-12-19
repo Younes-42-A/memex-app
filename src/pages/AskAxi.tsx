@@ -8,7 +8,7 @@ import type { AnswerStyle, Course, StudyFile } from '../types'
 
 type ChatAttachment = { id: string; file: File }
 
-type AskAxiProps = {
+export type AskAxiProps = {
   text: typeof interfaceText.en
   courses: Course[]
   files: StudyFile[]
@@ -68,6 +68,7 @@ export default function AskAxi({
   return (
     <section className="chat-workspace" aria-label={text.studyAssistant}>
       <ChatSidebarWithHistory
+        text={text}
         sessions={chatSessions}
         activeSessionId={activeChatId}
         currentDate={now}
@@ -84,7 +85,7 @@ export default function AskAxi({
             <p>{text.askDescription}</p>
           </div>
           <button className="chat-settings-trigger" type="button" onClick={onOpenChatSettings}>
-            <span aria-hidden="true">⚙</span> Chat settings
+            <span aria-hidden="true">⚙</span> {text.chatSettings}
           </button>
         </div>
 

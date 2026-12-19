@@ -22,6 +22,7 @@ export type StoredRepository = {
   description: string
   language: string
   createdAt: number
+  coverBlob?: Blob
 }
 
 export type StoredRepositoryFile = {
@@ -36,7 +37,7 @@ export type StoredRepositoryFile = {
 }
 
 const databaseName = 'memex-workspace'
-const databaseVersion = 2
+const databaseVersion = 3
 let databasePromise: Promise<IDBDatabase> | undefined
 
 function openDatabase() {
@@ -61,6 +62,12 @@ function openDatabase() {
         }
         if (!database.objectStoreNames.contains('repositoryFiles')) {
           database.createObjectStore('repositoryFiles', { keyPath: 'id' })
+        }
+        if (!database.objectStoreNames.contains('notebooks')) {
+          database.createObjectStore('notebooks', { keyPath: 'id' })
+        }
+        if (!database.objectStoreNames.contains('notebookFiles')) {
+          database.createObjectStore('notebookFiles', { keyPath: 'id' })
         }
       })
 
@@ -135,11 +142,39 @@ export async function loadRepositories() {
   return { repositories, files }
 }
 
+export async function loadNotebooks() {
+  const database = await openDatabase()
+  const transaction = database.transaction(['notebooks', 'notebookFiles'], 'readonly')
+  const completed = transactionComplete(transaction)
+  const repositoriesRequest = transaction.objectStore('notebooks').getAll() as IDBRequest<StoredRepository[]>
+  const filesRequest = transaction.objectStore('notebookFiles').getAll() as IDBRequest<StoredRepositoryFile[]>
+  const [repositories, files] = await Promise.all([
+    new Promise<StoredRepository[]>((resolve, reject) => {
+      repositoriesRequest.addEventListener('success', () => resolve(repositoriesRequest.result), { once: true })
+      repositoriesRequest.addEventListener('error', () => reject(repositoriesRequest.error), { once: true })
+    }),
+    new Promise<StoredRepositoryFile[]>((resolve, reject) => {
+      filesRequest.addEventListener('success', () => resolve(filesRequest.result), { once: true })
+      filesRequest.addEventListener('error', () => reject(filesRequest.error), { once: true })
+    }),
+    completed,
+  ])
+  return { repositories, files }
+}
+
 export async function saveRepository(repository: StoredRepository) {
   const database = await openDatabase()
   const transaction = database.transaction('repositories', 'readwrite')
   const completed = transactionComplete(transaction)
   transaction.objectStore('repositories').put(repository)
+  await completed
+}
+
+export async function saveNotebook(repository: StoredRepository) {
+  const database = await openDatabase()
+  const transaction = database.transaction('notebooks', 'readwrite')
+  const completed = transactionComplete(transaction)
+  transaction.objectStore('notebooks').put(repository)
   await completed
 }
 
@@ -152,11 +187,28 @@ export async function saveRepositoryFiles(files: StoredRepositoryFile[]) {
   await completed
 }
 
+export async function saveNotebookFiles(files: StoredRepositoryFile[]) {
+  const database = await openDatabase()
+  const transaction = database.transaction('notebookFiles', 'readwrite')
+  const completed = transactionComplete(transaction)
+  const store = transaction.objectStore('notebookFiles')
+  files.forEach((file) => store.put(file))
+  await completed
+}
+
 export async function deleteRepositoryFile(id: string) {
   const database = await openDatabase()
   const transaction = database.transaction('repositoryFiles', 'readwrite')
   const completed = transactionComplete(transaction)
   transaction.objectStore('repositoryFiles').delete(id)
+  await completed
+}
+
+export async function deleteNotebookFile(id: string) {
+  const database = await openDatabase()
+  const transaction = database.transaction('notebookFiles', 'readwrite')
+  const completed = transactionComplete(transaction)
+  transaction.objectStore('notebookFiles').delete(id)
   await completed
 }
 
@@ -166,6 +218,24 @@ export async function deleteRepositoryAndFiles(repositoryId: string) {
   const completed = transactionComplete(transaction)
   const repositories = transaction.objectStore('repositories')
   const files = transaction.objectStore('repositoryFiles')
+  const filesRequest = files.getAll() as IDBRequest<StoredRepositoryFile[]>
+
+  repositories.delete(repositoryId)
+  filesRequest.addEventListener('success', () => {
+    filesRequest.result.forEach((file) => {
+      if (file.repositoryId === repositoryId) files.delete(file.id)
+    })
+  }, { once: true })
+
+  await completed
+}
+
+export async function deleteNotebookAndFiles(repositoryId: string) {
+  const database = await openDatabase()
+  const transaction = database.transaction(['notebooks', 'notebookFiles'], 'readwrite')
+  const completed = transactionComplete(transaction)
+  const repositories = transaction.objectStore('notebooks')
+  const files = transaction.objectStore('notebookFiles')
   const filesRequest = files.getAll() as IDBRequest<StoredRepositoryFile[]>
 
   repositories.delete(repositoryId)

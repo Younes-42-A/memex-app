@@ -1,0 +1,1109 @@
+{
+  "schemaVersion": 3,
+  "description": "Memex backend integration starter. All records in demoData are illustrative fixtures, not real user data. v2 adds account security, notifications, admin, chat settings/attachments/message management, streaming, storage usage, update endpoints, and cross-cutting conventions (pagination, filtering, errors, rate limiting). Values marked in conventions and limits are proposed defaults; tune them to your infrastructure. v3 adds admin moderation: sanctions (warning, timeout, restrict, ban, shadow ban), appeals, user reports, content hiding, session revocation, and audit log.",
+  "api": {
+    "conventions": {
+      "pagination": {
+        "style": "cursor",
+        "appliesTo": [
+          "GET /api/feed/posts",
+          "GET /api/files",
+          "GET /api/chats",
+          "GET /api/chats/{chatId} (messages)",
+          "GET /api/notebooks/public",
+          "GET /api/notebooks/mine",
+          "GET /api/profile/saved-posts",
+          "GET /api/profile/posts",
+          "GET /api/profile/files",
+          "GET /api/notifications",
+          "GET /api/admin/users",
+          "GET /api/admin/sanctions",
+          "GET /api/admin/users/{userId}/sanctions",
+          "GET /api/admin/reports",
+          "GET /api/admin/appeals",
+          "GET /api/admin/audit-log",
+          "GET /api/sanctions/mine"
+        ],
+        "requestParams": {
+          "limit": "Integer, default 20, max 100. Values above the max are rejected with VALIDATION_ERROR.",
+          "cursor": "Opaque string from a previous response's nextCursor. Omit for the first page."
+        },
+        "responseShape": {
+          "items": [],
+          "nextCursor": "<opaque-cursor-or-null>",
+          "hasMore": false
+        },
+        "rules": [
+          "nextCursor is null when there are no more results.",
+          "Cursors are opaque; clients must not parse or construct them.",
+          "Default sort is newest first (createdAt or updatedAt descending) with id as a tiebreaker so pages are stable.",
+          "Chat messages within a chat are paginated newest-first from the cursor but returned in chronological order within each page."
+        ]
+      },
+      "filtering": {
+        "feedList": {
+          "endpoint": "GET /api/feed/posts",
+          "params": {
+            "subjectTag": "One of api.feed.subjectTags.",
+            "courseCode": "Exact course code match.",
+            "authorId": "Filter by author.",
+            "language": "Filter by post language.",
+            "q": "Case-insensitive text search over post name and description.",
+            "sort": "createdAt (default) | likeCount",
+            "order": "desc (default) | asc"
+          }
+        },
+        "fileList": {
+          "endpoint": "GET /api/files",
+          "params": {
+            "courseCode": "Exact course code match. Use courseCode= (empty) for unassigned files.",
+            "q": "Case-insensitive text search over file name.",
+            "type": "MIME type filter, for example application/pdf.",
+            "sort": "uploadedAt (default) | name | size",
+            "order": "desc (default) | asc"
+          }
+        },
+        "chatList": {
+          "endpoint": "GET /api/chats",
+          "params": {
+            "q": "Case-insensitive text search over chat titles.",
+            "sort": "updatedAt (default)",
+            "order": "desc (default) | asc"
+          }
+        },
+        "notebookList": {
+          "endpoints": [
+            "GET /api/notebooks/public",
+            "GET /api/notebooks/mine"
+          ],
+          "params": {
+            "subjectTag": "Public notebooks only.",
+            "q": "Case-insensitive text search over notebook title."
+          }
+        },
+        "rules": [
+          "Unknown query parameters are rejected with VALIDATION_ERROR rather than silently ignored.",
+          "Filters combine with AND.",
+          "Filtering and search never widen authorization: results are limited to what the caller may already read."
+        ]
+      },
+      "errors": {
+        "responseShape": {
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "Human-readable summary safe to show to the user.",
+            "details": [
+              {
+                "field": "email",
+                "issue": "Must be a valid email address."
+              }
+            ],
+            "requestId": "req_01HXYZ"
+          }
+        },
+        "rules": [
+          "details is optional and only present for validation errors.",
+          "Never include stack traces, SQL, storage keys, or other internals in message or details.",
+          "Every response, success or failure, carries an X-Request-Id header matching error.requestId.",
+          "Return NOT_FOUND instead of FORBIDDEN when revealing that a private resource exists would leak information (private notebooks, other users' chats and workspace files).",
+          "403 responses from sanction enforcement use the specific codes ACCOUNT_BANNED, ACCOUNT_TIMED_OUT, and CAPABILITY_RESTRICTED defined in api.admin.sanctions.errorCodes. Shadow bans never produce an error."
+        ],
+        "statusCodes": {
+          "400": {
+            "code": "BAD_REQUEST",
+            "use": "Malformed JSON or multipart body."
+          },
+          "401": {
+            "code": "UNAUTHENTICATED",
+            "use": "Missing, expired, or invalid access token. Also INVALID_REFRESH_TOKEN on refresh failure."
+          },
+          "403": {
+            "code": "FORBIDDEN",
+            "use": "Authenticated but not allowed, for example a non-admin creating a public notebook."
+          },
+          "404": {
+            "code": "NOT_FOUND",
+            "use": "Resource does not exist or must not be revealed."
+          },
+          "409": {
+            "code": "CONFLICT",
+            "use": "Duplicate course code, email already registered, source already added to a notebook."
+          },
+          "413": {
+            "code": "PAYLOAD_TOO_LARGE",
+            "use": "File exceeds a per-file limit, or STORAGE_QUOTA_EXCEEDED when the workspace quota would be exceeded."
+          },
+          "415": {
+            "code": "UNSUPPORTED_MEDIA_TYPE",
+            "use": "Disallowed upload type, for example a non-image profile photo."
+          },
+          "422": {
+            "code": "VALIDATION_ERROR",
+            "use": "Well-formed request with invalid values, including forbidden fields such as role in register or profile update."
+          },
+          "429": {
+            "code": "RATE_LIMITED",
+            "use": "Rate limit exceeded. Includes Retry-After header."
+          },
+          "500": {
+            "code": "INTERNAL_ERROR",
+            "use": "Unexpected server failure."
+          },
+          "503": {
+            "code": "ASSISTANT_UNAVAILABLE",
+            "use": "Assistant service unreachable or timed out."
+          }
+        }
+      },
+      "rateLimiting": {
+        "scope": "Per authenticated user. Per IP for unauthenticated auth endpoints.",
+        "responseHeaders": [
+          "RateLimit-Limit",
+          "RateLimit-Remaining",
+          "RateLimit-Reset",
+          "Retry-After (on 429 only)"
+        ],
+        "rules": [
+          {
+            "endpoints": [
+              "POST /api/auth/login",
+              "POST /api/auth/register",
+              "POST /api/auth/password/forgot",
+              "POST /api/auth/password/reset",
+              "POST /api/auth/email/resend"
+            ],
+            "limit": "10 requests per 15 minutes per IP, plus 5 failed logins per 15 minutes per account before temporary lockout."
+          },
+          {
+            "endpoints": [
+              "POST /api/assistant/ask",
+              "POST /api/assistant/ask/stream",
+              "POST /api/chats/{chatId}/messages",
+              "POST /api/chats/{chatId}/messages/stream",
+              "POST /api/chats/{chatId}/messages/{messageId}/regenerate"
+            ],
+            "limit": "20 requests per minute and 300 per day per user. Limit concurrent in-flight assistant requests to 2 per user."
+          },
+          {
+            "endpoints": [
+              "POST /api/files",
+              "POST /api/feed/posts",
+              "POST /api/profile/photo"
+            ],
+            "limit": "30 uploads per hour per user."
+          },
+          {
+            "endpoints": [
+              "all other authenticated endpoints"
+            ],
+            "limit": "300 requests per minute per user."
+          },
+          {
+            "endpoints": [
+              "POST /api/feed/posts/{postId}/report",
+              "POST /api/feed/posts/{postId}/comments/{commentId}/report",
+              "POST /api/users/{userId}/report",
+              "POST /api/sanctions/{sanctionId}/appeal"
+            ],
+            "limit": "10 requests per hour per user."
+          }
+        ]
+      }
+    },
+    "authentication": {
+      "login": "POST /api/auth/login",
+      "register": "POST /api/auth/register",
+      "currentUser": "GET /api/auth/me",
+      "logout": "POST /api/auth/logout",
+      "refresh": "POST /api/auth/refresh",
+      "logoutRule": "Logout revokes the refresh token associated with the session.",
+      "requestExample": {
+        "email": "student@example.com",
+        "password": "<send securely; never store in this file>"
+      },
+      "responseExample": {
+        "accessToken": "<token>",
+        "refreshToken": "<token>",
+        "userId": "user-demo-001"
+      },
+      "refreshRequestExample": {
+        "refreshToken": "<current-refresh-token>"
+      },
+      "refreshResponseExample": {
+        "accessToken": "<new-access-token>",
+        "refreshToken": "<rotated-refresh-token>",
+        "userId": "user-demo-001"
+      },
+      "roleAssignment": "The server assigns the user's role. Never accept role in POST /api/auth/register request bodies; reject the field if supplied.",
+      "refreshTokenRule": "Refresh tokens are rotated on successful refresh; invalidate the submitted refresh token.",
+      "changePassword": "POST /api/auth/password/change",
+      "changePasswordRequestExample": {
+        "currentPassword": "<send securely>",
+        "newPassword": "<send securely>"
+      },
+      "changePasswordRule": "Require the current password. On success, revoke every refresh token for the user except optionally the current session's, and return a new token pair for the current session.",
+      "forgotPassword": "POST /api/auth/password/forgot",
+      "forgotPasswordRequestExample": {
+        "email": "student@example.com"
+      },
+      "forgotPasswordRule": "Always respond 202 with the same body whether or not the email is registered, to prevent account enumeration. Reset tokens are single-use, hashed at rest, and expire after 30 minutes.",
+      "resetPassword": "POST /api/auth/password/reset",
+      "resetPasswordRequestExample": {
+        "token": "<reset-token-from-email>",
+        "newPassword": "<send securely>"
+      },
+      "resetPasswordRule": "Consume the reset token and revoke all refresh tokens for the user.",
+      "verifyEmail": "POST /api/auth/email/verify",
+      "verifyEmailRequestExample": {
+        "token": "<verification-token-from-email>"
+      },
+      "resendVerification": "POST /api/auth/email/resend",
+      "emailVerificationRule": "Verification tokens are single-use and expire after 24 hours. Unverified users may log in and read data but may not create feed posts or public content until verified.",
+      "deleteAccount": "DELETE /api/account",
+      "deleteAccountRequestExample": {
+        "password": "<send securely>"
+      },
+      "deleteAccountRule": "Require the current password. Deletion is permanent and applies api.deletionRules.account. Respond 204 and revoke all tokens. Rejected with 403 ACCOUNT_BANNED while the user has an active ban.",
+      "registerRule": "Reject registration with 403 REGISTRATION_BLOCKED if the email hash matches an active ban with blockReRegistration."
+    },
+    "profile": {
+      "read": "GET /api/profile",
+      "update": "PATCH /api/profile",
+      "photoUpload": "POST /api/profile/photo",
+      "photoRead": "GET /api/profile/photo",
+      "photoRemove": "DELETE /api/profile/photo",
+      "photoRules": "Accept image/jpeg, image/png, and image/webp only, up to limits.profilePhotoBytes. Verify the actual bytes, not just the declared MIME type. photoRead requires authentication; any authenticated user may read another user's photo via GET /api/users/{userId}/photo. Removing the photo sets photoUrl to null.",
+      "publicUserPhoto": "GET /api/users/{userId}/photo",
+      "savedPosts": "GET /api/profile/saved-posts",
+      "authoredPosts": "GET /api/profile/posts",
+      "uploadedFiles": "GET /api/profile/files",
+      "roleUpdateRule": "Never accept role in PATCH /api/profile request bodies; reject the field if supplied."
+    },
+    "preferences": {
+      "read": "GET /api/preferences",
+      "update": "PUT /api/preferences",
+      "reset": "DELETE /api/preferences"
+    },
+    "courses": {
+      "list": "GET /api/courses",
+      "create": "POST /api/courses",
+      "update": "PATCH /api/courses/{courseCode}",
+      "updateRule": "Editable fields: title, instructor, color. The course code is the identifier and cannot be changed; to rename a code, create a new course and reassign files. Reject code in PATCH bodies.",
+      "remove": "DELETE /api/courses/{courseCode}",
+      "removeRule": "Files and posts that reference the removed course keep their data but have courseCode set to null. Clear preferences.defaultCourseCode if it matches.",
+      "pathParameterEncoding": "URL-encode courseCode path values; for example, CS 204 is CS%20204."
+    },
+    "files": {
+      "list": "GET /api/files",
+      "usage": "GET /api/files/usage",
+      "usageResponseExample": {
+        "usedBytes": 757760,
+        "limitBytes": 1073741824,
+        "fileCount": 2
+      },
+      "usageRule": "usedBytes sums the caller's workspace files only. Post-file copies and chat upload attachments are counted separately: define in the implementation whether chat uploads count toward workspaceStorageBytes and keep it consistent with this endpoint.",
+      "upload": "POST /api/files (multipart/form-data)",
+      "uploadRule": "Reject with 413 STORAGE_QUOTA_EXCEEDED if usedBytes plus the new file size would exceed limits.workspaceStorageBytes. Check actual bytes received.",
+      "assignCourse": "PATCH /api/files/{fileId}",
+      "remove": "DELETE /api/files/{fileId}",
+      "download": "GET /api/files/{fileId}/download",
+      "downloadAuthorization": "Require authentication. Only the file owner may download a workspace file."
+    },
+    "feed": {
+      "list": "GET /api/feed/posts",
+      "createPost": "POST /api/feed/posts (multipart/form-data)",
+      "readPost": "GET /api/feed/posts/{postId}",
+      "updatePost": "PATCH /api/feed/posts/{postId}",
+      "updatePostRule": "Only the post author or an admin may update. Editable fields: name, description, language, subjectTag, courseCode. Do not accept authorId, likeCount, or comments.",
+      "removePost": "DELETE /api/feed/posts/{postId}",
+      "removePostFile": "DELETE /api/feed/posts/{postId}/files/{fileId}",
+      "removePostFileAuthorization": "Only the post author or an admin may remove a file attached to a post.",
+      "downloadPostFile": "GET /api/feed/posts/{postId}/files/{fileId}/download",
+      "downloadPostFileAuthorization": "Require authentication and verify the file belongs to the post. Any authenticated user may download files attached to a public post; admins may download them as well.",
+      "subjectTags": [
+        "SM",
+        "ISE",
+        "HIS",
+        "EF",
+        "ASD",
+        "AM",
+        "ALG"
+      ],
+      "likePost": "PUT /api/feed/posts/{postId}/like",
+      "unlikePost": "DELETE /api/feed/posts/{postId}/like",
+      "savePost": "PUT /api/feed/posts/{postId}/saved",
+      "unsavePost": "DELETE /api/feed/posts/{postId}/saved",
+      "listComments": "GET /api/feed/posts/{postId}/comments",
+      "createComment": "POST /api/feed/posts/{postId}/comments",
+      "updateComment": "PATCH /api/feed/posts/{postId}/comments/{commentId}",
+      "updateCommentRule": "Only the comment author may edit. Admins may delete but not edit. Set an editedAt timestamp on success.",
+      "removeComment": "DELETE /api/feed/posts/{postId}/comments/{commentId}",
+      "removeCommentRule": "The comment author, the post author, or an admin may delete a comment.",
+      "listFilters": "See api.conventions.filtering.feedList."
+    },
+    "notebooks": {
+      "routeOrder": [
+        "/api/notebooks/public",
+        "/api/notebooks/mine",
+        "/api/notebooks/{notebookId}"
+      ],
+      "listPublic": "GET /api/notebooks/public?subjectTag={subjectTag}",
+      "listMine": "GET /api/notebooks/mine",
+      "createPrivate": "POST /api/notebooks",
+      "createPublic": "POST /api/notebooks/public",
+      "createPublicAuthorization": "Only admins may create public notebooks.",
+      "read": "GET /api/notebooks/{notebookId}",
+      "update": "PATCH /api/notebooks/{notebookId}",
+      "remove": "DELETE /api/notebooks/{notebookId}",
+      "addSource": "POST /api/notebooks/{notebookId}/sources",
+      "addSourceRequestExamples": [
+        {
+          "type": "post",
+          "id": "post-demo-001"
+        },
+        {
+          "type": "file",
+          "id": "file-demo-001"
+        }
+      ],
+      "removeSource": "DELETE /api/notebooks/{notebookId}/sources/{sourceType}/{sourceId}",
+      "removeSourceExamples": [
+        "DELETE /api/notebooks/notebook-demo-001/sources/post/post-demo-001",
+        "DELETE /api/notebooks/notebook-demo-001/sources/file/file-demo-001"
+      ],
+      "sourceTypes": [
+        "post",
+        "file"
+      ],
+      "authorization": {
+        "publicNotebooks": "Anyone may read public notebooks. Only admins may update or delete a public notebook or add or remove its sources. Public notebooks have ownerId null because they are admin-curated.",
+        "privateNotebooks": "Only the owning user may read, update, delete, or change sources on a private notebook. Admins do not have access to private notebooks."
+      }
+    },
+    "assistant": {
+      "ask": "POST /api/assistant/ask",
+      "askStream": "POST /api/assistant/ask/stream",
+      "optionalContextFields": [
+        "notebookId"
+      ],
+      "requestExample": {
+        "question": "Explain recursion using my course notes.",
+        "context": {
+          "courseCode": "CS 204",
+          "fileIds": [
+            "file-demo-001"
+          ],
+          "notebookId": "notebook-demo-001"
+        },
+        "settings": {
+          "model": "axi-study",
+          "responseStyle": "balanced",
+          "detailLevel": "standard",
+          "systemInstructions": ""
+        }
+      },
+      "responseExample": {
+        "answer": "Demo AXI response. Replace this fixture with the assistant service response."
+      },
+      "contextAuthorization": "Every fileId and notebookId in context must be readable by the caller (owned workspace files, own private notebooks, or public notebooks). Reject with NOT_FOUND otherwise.",
+      "streaming": {
+        "transport": "Server-Sent Events (Content-Type: text/event-stream). Request body is identical to the non-streaming variant.",
+        "events": [
+          {
+            "event": "start",
+            "data": {
+              "messageId": "message-demo-assistant-001"
+            }
+          },
+          {
+            "event": "delta",
+            "data": {
+              "text": "partial text chunk"
+            }
+          },
+          {
+            "event": "done",
+            "data": {
+              "answer": "<full final answer>",
+              "usage": {
+                "inputTokens": 0,
+                "outputTokens": 0
+              }
+            }
+          },
+          {
+            "event": "error",
+            "data": {
+              "error": {
+                "code": "ASSISTANT_UNAVAILABLE",
+                "message": "...",
+                "requestId": "req_01HXYZ"
+              }
+            }
+          }
+        ],
+        "rules": [
+          "Errors that occur before the stream opens use normal HTTP status codes and the standard error shape. Errors mid-stream are sent as an error event, then the stream closes.",
+          "If the client disconnects, cancel the upstream assistant request.",
+          "For the chat variant, persist the assistant message only when the done event is sent; on error or disconnect, do not persist a partial assistant message."
+        ]
+      }
+    },
+    "chats": {
+      "list": "GET /api/chats",
+      "create": "POST /api/chats",
+      "read": "GET /api/chats/{chatId}",
+      "rename": "PATCH /api/chats/{chatId}",
+      "remove": "DELETE /api/chats/{chatId}",
+      "sendMessage": "POST /api/chats/{chatId}/messages",
+      "sendMessageStream": "POST /api/chats/{chatId}/messages/stream",
+      "sendMessageContentType": "multipart/form-data",
+      "sendMessageRequestExample": {
+        "content": "Summarize the recursion notes and this diagram.",
+        "attachments": [
+          {
+            "type": "workspaceFile",
+            "fileId": "file-demo-001"
+          },
+          {
+            "type": "upload",
+            "partName": "attachments",
+            "name": "recursion-diagram.png",
+            "mimeType": "image/png"
+          }
+        ]
+      },
+      "sendMessageResponseExample": {
+        "chatId": "chat-today",
+        "userMessage": {
+          "id": "message-demo-user-001",
+          "role": "user",
+          "content": "Summarize the recursion notes and this diagram.",
+          "attachments": [
+            {
+              "id": "file-demo-001",
+              "name": "recursion-notes.pdf",
+              "mimeType": "application/pdf",
+              "size": 245760,
+              "available": true
+            },
+            {
+              "id": "chat-attachment-demo-001",
+              "name": "recursion-diagram.png",
+              "mimeType": "image/png",
+              "size": 65536
+            }
+          ],
+          "createdAt": "2026-11-30T19:30:00.000Z"
+        },
+        "assistantMessage": {
+          "id": "message-demo-assistant-001",
+          "role": "assistant",
+          "content": "Demo AXI response for this chat message.",
+          "attachments": [],
+          "createdAt": "2026-11-30T19:30:02.000Z"
+        },
+        "updatedAt": "2026-11-30T19:30:02.000Z"
+      },
+      "sendMessageAttachmentRules": "Workspace-file attachments must be owned by the authenticated user. Upload attachments are binary multipart parts named by partName. Enforce chatAttachmentBytes per uploaded file and chatAttachmentCount across the message.",
+      "sendMessageDifference": "This endpoint persists the user message and assistant reply in the specified chat and can use that chat's history. /api/assistant/ask is a stateless one-off request; it does not create or update chat history.",
+      "readSettings": "GET /api/chats/{chatId}/settings",
+      "updateSettings": "PUT /api/chats/{chatId}/settings",
+      "settingsRequestExample": {
+        "model": "axi-study",
+        "responseStyle": "balanced",
+        "detailLevel": "standard",
+        "systemInstructions": ""
+      },
+      "settingsRules": "Validate systemInstructions against limits.chatSystemInstructionsCharacters. When a chat has no stored settings, use demoData.chatSettings as the defaults, overridden by preferences.defaultAnswerStyle for responseStyle. sendMessage uses the chat's stored settings unless the request overrides them.",
+      "downloadAttachment": "GET /api/chats/{chatId}/messages/{messageId}/attachments/{attachmentId}/download",
+      "downloadAttachmentRule": "Require authentication and ownership of the chat. For workspace-file attachments, redirect to or proxy the workspace download only if the file still exists (available: true); otherwise return NOT_FOUND. Upload attachments are stored independently of the workspace and do not count toward workspace storage.",
+      "removeMessage": "DELETE /api/chats/{chatId}/messages/{messageId}",
+      "removeMessageRule": "Only the chat owner may delete. Deleting a user message also deletes the assistant reply that directly followed it, and deletes that message's upload attachments. Workspace files are never deleted by this operation.",
+      "regenerateMessage": "POST /api/chats/{chatId}/messages/{messageId}/regenerate",
+      "regenerateRule": "Only valid for the most recent assistant message. Replaces its content using the same preceding history and current chat settings; keep the message id and set a regeneratedAt timestamp. Supports the streaming variant via the Accept: text/event-stream header.",
+      "authorization": "Only the owning user may read, rename, delete, or send messages in a chat, and access its attachments. Admins have no access."
+    },
+    "notifications": {
+      "list": "GET /api/notifications?unread=true",
+      "unreadCount": "GET /api/notifications/unread-count",
+      "markRead": "PATCH /api/notifications/{notificationId}",
+      "markReadRequestExample": {
+        "read": true
+      },
+      "markAllRead": "POST /api/notifications/read-all",
+      "remove": "DELETE /api/notifications/{notificationId}",
+      "types": [
+        "post.liked",
+        "post.commented",
+        "post.removedByAdmin",
+        "notebook.sourceAdded",
+        "account.roleChanged",
+        "account.passwordChanged",
+        "account.warned",
+        "account.timedOut",
+        "account.restricted",
+        "account.banned",
+        "account.sanctionLifted",
+        "account.sanctionExpired",
+        "appeal.decided"
+      ],
+      "rules": [
+        "Notifications are private to the recipient; only the recipient may read, update, or delete them.",
+        "Respect preferences.showNotifications: when false, do not return notifications from list and unreadCount returns 0, but still store them so they appear if the user re-enables the preference. Security notifications (account.*) are always stored and returned.",
+        "Never create a notification for a user's own action on their own content.",
+        "Collapse repeated post.liked notifications for the same post into one with a count rather than one per like.",
+        "Deleting a post removes its notifications. Retain notifications for 90 days.",
+        "Never create a notification for a shadowBan, for its lifting, or for content hidden by a shadowBan. account.* sanction notifications are always stored and returned regardless of preferences.showNotifications."
+      ]
+    },
+    "admin": {
+      "listUsers": "GET /api/admin/users?q=&role=&status=",
+      "readUser": "GET /api/admin/users/{userId}",
+      "updateRole": "PATCH /api/admin/users/{userId}/role",
+      "updateRoleRequestExample": {
+        "role": "admin"
+      },
+      "roles": [
+        "student",
+        "admin"
+      ],
+      "authorization": "Every /api/admin/* endpoint requires role admin, checked server-side on each request. This is the only endpoint in the API that accepts a role value.",
+      "rules": [
+        "Admin user views expose id, displayName, email, role, createdAt, and counts of posts and files. They never expose private notebooks, chats, workspace file contents, or preferences.",
+        "An admin cannot change their own role, and the last remaining admin cannot be demoted.",
+        "A role change revokes the target user's refresh tokens so the new role applies on the next login, and creates an account.roleChanged notification.",
+        "Record every admin write in an audit log with actor, target, action, and timestamp.",
+        "Initial admin accounts are provisioned out of band (seed script or environment config), never through the public API.",
+        "Admins cannot sanction other admins or themselves. Demote first via updateRole, then sanction. Sanctions never grant access to private notebooks, chats, preferences, or workspace file contents."
+      ],
+      "listUsersFilters": {
+        "q": "Search displayName or email.",
+        "role": "student | admin",
+        "status": "active | timedOut | restricted | banned | shadowBanned (admin-only filter; shadow bans are never visible to the sanctioned user)"
+      },
+      "readUserRule": "readUser also returns activeSanctions (full detail, including shadow bans) and sanctionCounts by type.",
+      "contentModeration": {
+        "note": "Admins moderate public content through the existing endpoints: DELETE /api/feed/posts/{postId}, DELETE comments, and DELETE post files. Removing another user's post notifies its author with post.removedByAdmin.",
+        "hidePost": "POST /api/admin/feed/posts/{postId}/hide",
+        "unhidePost": "POST /api/admin/feed/posts/{postId}/unhide",
+        "hideComment": "POST /api/admin/feed/posts/{postId}/comments/{commentId}/hide",
+        "unhideComment": "POST /api/admin/feed/posts/{postId}/comments/{commentId}/unhide",
+        "hideRequestExample": {
+          "reason": "Violates community guidelines: spam.",
+          "internalNote": ""
+        },
+        "rules": [
+          "Hiding is a reversible soft removal: the content disappears from feed lists, search, notebooks' public views, and other users' saved-post lists, and its files cannot be downloaded by other users. The author, admins, and the data itself remain intact.",
+          "Hidden content is returned to its author and admins with hidden: true and hiddenReason (author sees reason only for hides that are not shadow-related).",
+          "Likes and comment counts on hidden posts do not count toward public totals.",
+          "Hard deletion remains available through the existing DELETE endpoints and applies the deletion cascades."
+        ]
+      },
+      "sanctions": {
+        "types": {
+          "warning": "Recorded and delivered to the user. No capabilities change. Counts toward escalation history.",
+          "timeout": "Temporary read-only mode. All write actions are blocked until expiresAt (required). Login and reading continue to work.",
+          "restrict": "Blocks specific capabilities listed in restrictions. expiresAt is optional (permanent if omitted). Everything else keeps working.",
+          "ban": "Account suspended. Login and refresh are rejected, existing sessions are revoked. expiresAt optional: omitted means permanent.",
+          "shadowBan": "User sees the app working normally, but their public content and interactions are hidden from everyone else. Never disclosed to the user. expiresAt optional."
+        },
+        "restrictionCapabilities": [
+          "createPost",
+          "comment",
+          "like",
+          "save",
+          "uploadFile",
+          "useAssistant",
+          "editProfile",
+          "changePhoto"
+        ],
+        "create": "POST /api/admin/users/{userId}/sanctions",
+        "createRequestExamples": [
+          {
+            "type": "warning",
+            "reason": "Please keep comments respectful.",
+            "internalNote": "Second report this week.",
+            "relatedPostId": "post-demo-001"
+          },
+          {
+            "type": "timeout",
+            "reason": "Repeated off-topic comments.",
+            "expiresAt": "2026-12-03T19:00:00.000Z"
+          },
+          {
+            "type": "restrict",
+            "reason": "Spam uploads.",
+            "restrictions": [
+              "createPost",
+              "uploadFile"
+            ],
+            "expiresAt": "2026-12-15T00:00:00.000Z"
+          },
+          {
+            "type": "ban",
+            "reason": "Harassment of other students.",
+            "expiresAt": null,
+            "blockReRegistration": true,
+            "applyToExistingContent": "hide"
+          },
+          {
+            "type": "shadowBan",
+            "reason": "Suspected spam network.",
+            "internalNote": "Monitoring for 7 days before escalating.",
+            "applyToExistingContent": "hide"
+          }
+        ],
+        "createFields": {
+          "type": "Required. One of types.",
+          "reason": "Required, 3 to limits.sanctionReasonCharacters. Shown to the user for warning, timeout, restrict, and ban. Never shown for shadowBan.",
+          "internalNote": "Optional, up to limits.sanctionInternalNoteCharacters. Visible to admins only.",
+          "expiresAt": "ISO 8601 UTC. Required for timeout, optional for restrict, ban, and shadowBan, forbidden for warning. Must be in the future. Timeouts cannot exceed limits.timeoutMaxDays.",
+          "restrictions": "Required and non-empty for restrict, forbidden otherwise. Values from restrictionCapabilities.",
+          "relatedPostId": "Optional. Post that prompted the sanction.",
+          "relatedCommentId": "Optional. Comment that prompted the sanction.",
+          "relatedReportId": "Optional. Report being resolved. Marks the report resolved on success.",
+          "blockReRegistration": "ban only. When true, store a salted hash of the email so it cannot register again while the ban is active.",
+          "applyToExistingContent": "ban and shadowBan only. none (default) | hide. When hide, the user's existing posts and comments are hidden for the duration; lifting the sanction restores them.",
+          "notifyUser": "Boolean, default true. Ignored (always false) for shadowBan."
+        },
+        "list": "GET /api/admin/sanctions?type=&active=&userId=&adminId=",
+        "listForUser": "GET /api/admin/users/{userId}/sanctions",
+        "read": "GET /api/admin/sanctions/{sanctionId}",
+        "update": "PATCH /api/admin/sanctions/{sanctionId}",
+        "updateRule": "Editable fields: reason, internalNote, expiresAt, restrictions. The type cannot be changed; lift and create a new sanction instead. Every edit is audit logged.",
+        "lift": "POST /api/admin/sanctions/{sanctionId}/lift",
+        "liftRequestExample": {
+          "reason": "Appeal approved."
+        },
+        "liftRule": "Sets liftedAt, liftedById, and liftReason. Sanctions are never hard deleted, so history stays intact. Lifting a ban or shadowBan with applyToExistingContent hide un-hides the content that sanction hid. Lifting notifies the user with account.sanctionLifted (except shadowBan).",
+        "sanctionRecordExample": {
+          "id": "sanction-demo-001",
+          "userId": "user-demo-002",
+          "type": "timeout",
+          "reason": "Repeated off-topic comments.",
+          "internalNote": "",
+          "restrictions": [],
+          "issuedById": "admin-demo-001",
+          "createdAt": "2026-11-30T19:00:00.000Z",
+          "expiresAt": "2026-12-03T19:00:00.000Z",
+          "liftedAt": null,
+          "liftedById": null,
+          "liftReason": null,
+          "relatedPostId": "post-demo-001",
+          "relatedCommentId": null,
+          "relatedReportId": "report-demo-001",
+          "applyToExistingContent": "none"
+        },
+        "enforcement": {
+          "mechanism": "Check active sanctions on every authenticated request in middleware (cache per user with a short TTL, invalidated on sanction create, update, or lift). An active sanction is one where liftedAt is null and expiresAt is null or in the future. Expiry is evaluated lazily at request time; a background job only cleans up caches and sends account.sanctionExpired notifications.",
+          "stacking": "Multiple sanctions may be active at once. Effective restrictions are the union of all active timeout and restrict sanctions. A ban overrides everything.",
+          "ban": "Login and refresh return 403 ACCOUNT_BANNED with reason and expiresAt in details. Access tokens issued before the ban stop working immediately because enforcement is checked per request, and all refresh tokens are revoked at creation. A banned user cannot delete their own account (this prevents evading the sanction record).",
+          "timeout": "Any non-GET request outside the allowed list returns 403 ACCOUNT_TIMED_OUT with expiresAt in details. Allowed during a timeout: auth endpoints, GET requests, appeals, and changing password.",
+          "restrict": "Blocked actions return 403 CAPABILITY_RESTRICTED with details.capability set to the blocked capability.",
+          "shadowBan": "Never returns an error and never changes any response shape for the sanctioned user. See shadowBanBehavior."
+        },
+        "errorCodes": {
+          "ACCOUNT_BANNED": "403. Details: reason, expiresAt, sanctionId, appealUrl.",
+          "ACCOUNT_TIMED_OUT": "403. Details: reason, expiresAt, sanctionId.",
+          "CAPABILITY_RESTRICTED": "403. Details: capability, reason, expiresAt, sanctionId."
+        },
+        "shadowBanBehavior": [
+          "The sanctioned user's posts, comments, and likes remain visible to themselves but are excluded from every other user's feed lists, search, comment threads, public notebooks, and like counts.",
+          "Their writes keep succeeding with normal 2xx responses so nothing signals the sanction.",
+          "Notifications triggered by their actions (likes, comments) are not created for other users.",
+          "Their posts cannot be added to public notebooks as sources by non-admins and are excluded from public notebook views.",
+          "They are excluded from other users' search results and from GET /api/users/{userId}/photo for non-admins.",
+          "Their private data is untouched: private notebooks, chats, workspace files, and the assistant behave normally.",
+          "GET /api/sanctions/mine and GET /api/auth/me never reveal a shadow ban, and no notification is sent.",
+          "Admin views always include shadowHidden: true on affected content and the full sanction record.",
+          "Implement visibility as a single server-side filter (authorId is not shadow-banned OR authorId equals requester OR requester is admin) applied to every public query, so no endpoint is missed."
+        ],
+        "userFacing": {
+          "listMine": "GET /api/sanctions/mine",
+          "listMineRule": "Returns the caller's active and recent warning, timeout, restrict, and ban sanctions with user-visible fields only (type, reason, restrictions, createdAt, expiresAt, appeal status). Shadow bans and internal notes are never included.",
+          "appeal": "POST /api/sanctions/{sanctionId}/appeal",
+          "appealRequestExample": {
+            "message": "I believe this was a mistake because..."
+          },
+          "appealRules": [
+            "Allowed for timeout, restrict, and ban sanctions only. Banned users submit via the ACCOUNT_BANNED appealUrl, which accepts a short-lived appeal token returned by the failed login so they can appeal without a session.",
+            "One open appeal per sanction. Message up to limits.appealCharacters.",
+            "Appeals do not pause or lift the sanction."
+          ]
+        },
+        "appeals": {
+          "list": "GET /api/admin/appeals?status=pending",
+          "decide": "PATCH /api/admin/appeals/{appealId}",
+          "decideRequestExample": {
+            "status": "approved",
+            "response": "Sanction lifted after review."
+          },
+          "decideRule": "status is approved or denied. Approving lifts the sanction as in lift. The user is notified with appeal.decided. The deciding admin should not be the admin who issued the sanction when more than one admin exists."
+        },
+        "reports": {
+          "reportPost": "POST /api/feed/posts/{postId}/report",
+          "reportComment": "POST /api/feed/posts/{postId}/comments/{commentId}/report",
+          "reportUser": "POST /api/users/{userId}/report",
+          "reportRequestExample": {
+            "category": "spam",
+            "details": "Posts the same file repeatedly."
+          },
+          "categories": [
+            "spam",
+            "harassment",
+            "inappropriate",
+            "copyright",
+            "other"
+          ],
+          "listAdmin": "GET /api/admin/reports?status=open&category=",
+          "readAdmin": "GET /api/admin/reports/{reportId}",
+          "resolveAdmin": "PATCH /api/admin/reports/{reportId}",
+          "resolveRequestExample": {
+            "status": "dismissed",
+            "resolutionNote": "No violation found."
+          },
+          "reportStatuses": [
+            "open",
+            "actioned",
+            "dismissed"
+          ],
+          "rules": [
+            "Any authenticated, non-timed-out user may report. One report per reporter per target.",
+            "Reporters cannot report their own content, and reporter identity is never shown to the reported user.",
+            "Creating a sanction or hiding content with a relatedReportId marks the report actioned.",
+            "Reports on content already deleted are auto-closed.",
+            "Shadow-banned users' reports are accepted but ranked below others in the admin queue."
+          ]
+        },
+        "sessions": {
+          "listUserSessions": "GET /api/admin/users/{userId}/sessions",
+          "revokeUserSessions": "POST /api/admin/users/{userId}/sessions/revoke",
+          "revokeRule": "Revokes all of the user's refresh tokens, forcing re-login. Use for suspected account compromise without issuing a sanction."
+        },
+        "auditLog": {
+          "list": "GET /api/admin/audit-log?actorId=&targetUserId=&action=&from=&to=",
+          "rules": [
+            "Append-only. Entries are never edited or deleted through the API.",
+            "Each entry records actorId, action, targetType, targetId, sanctionId when applicable, a diff or summary (never private user content), requestId, and createdAt.",
+            "Logged actions include sanction.create, sanction.update, sanction.lift, content.hide, content.unhide, appeal.decide, report.resolve, role.update, sessions.revoke."
+          ]
+        }
+      }
+    },
+    "deletionRules": {
+      "feedPost": "When a post is deleted, remove its ID from every notebook sourcePostIds list, every user's savedPostIds list, and its author's profileSections.authoredPostIds list. Delete the post's comments, likes, attached post files, and related notifications. Close open reports targeting the post and remove its hide state.",
+      "workspaceFile": "When a workspace file is deleted, remove its ID from every notebook sourceFileIds list and its owner's profileSections.uploadedFileIds list. Keep chat messages; mark their matching workspace-file attachments as unavailable (available: false). Post files are independent copies, so deleting a workspace file does not affect post files.",
+      "postFile": "When a file attached to a feed post is deleted, remove the post-file copy and any direct notebook sourceFileIds reference to that file. Keep the workspace file, post, and its saved-post references.",
+      "chat": "When a chat is deleted, delete its messages, its stored settings, and all upload attachments belonging to its messages. Workspace files are never deleted.",
+      "chatMessage": "When a message is deleted, delete its upload attachments. Keep referenced workspace files.",
+      "course": "When a course is removed, set courseCode to null on the owner's files and posts that reference it, and clear preferences.defaultCourseCode if it matches.",
+      "profilePhoto": "When the profile photo is removed or replaced, delete the previous stored image and set photoUrl accordingly.",
+      "account": "When an account is deleted: delete the user's profile, preferences, courses, workspace files, private notebooks, chats and chat attachments, notifications, likes, saves, and refresh tokens. Delete the user's feed posts with their comments, likes, and files, applying the feedPost cascade. Remove the user's comments on other users' posts. Remove the user's ID from any list that references them. Public notebooks are unaffected except for removed post sources.",
+      "sanction": "Sanction, report, and appeal records are kept for audit even after the content they reference is deleted (set related IDs to null). When a user deletes their account, remove their reports and appeals but keep sanction records that were active or issued in the last 12 months, keyed to the hashed email only, so ban evasion checks still work. Remove the user's other identifying data."
+    },
+    "serverRules": [
+      "Enforce every value in limits on the server, including actual uploaded byte sizes and counts; do not rely on client-side validation.",
+      "Authenticate protected requests and verify ownership for private user data, including profiles, preferences, workspace files, private notebooks, and chat history. Admins do not bypass ownership checks for workspace files, private notebooks, or chats.",
+      "Validate that referenced courses, files, posts, notebooks, and chat IDs exist and that the caller is authorized to use them.",
+      "Return errors in the shape defined in api.conventions.errors and apply the rate limits in api.conventions.rateLimiting.",
+      "Reject unknown or forbidden fields (role, authorId, ownerId, id, createdAt) in create and update request bodies instead of ignoring them.",
+      "Enforce active sanctions in middleware on every authenticated request, and apply the shadow-ban visibility filter to every public query. Do not implement sanction checks per endpoint.",
+      "Sanctions and moderation actions are admin-only, always audit logged, and never expose private user data."
+    ]
+  },
+  "limits": {
+    "workspaceStorageBytes": 1073741824,
+    "profilePhotoBytes": 2097152,
+    "chatAttachmentBytes": 20971520,
+    "chatAttachmentBytesScope": "perFile",
+    "chatAttachmentCount": 10,
+    "profileBioCharacters": 300,
+    "chatTitleCharacters": 80,
+    "chatSystemInstructionsCharacters": 1200,
+    "paginationDefaultLimit": 20,
+    "paginationMaxLimit": 100,
+    "passwordMinCharacters": 8,
+    "passwordResetTokenMinutes": 30,
+    "emailVerificationTokenHours": 24,
+    "notificationRetentionDays": 90,
+    "sanctionReasonCharacters": 500,
+    "sanctionInternalNoteCharacters": 1000,
+    "timeoutMaxDays": 28,
+    "appealCharacters": 1000,
+    "reportDetailsCharacters": 500
+  },
+  "demoData": {
+    "currentUser": {
+      "id": "user-demo-001",
+      "displayName": "Younes",
+      "role": "student",
+      "bio": "",
+      "photoUrl": null,
+      "emailVerified": true
+    },
+    "preferences": {
+      "homePage": "dashboard",
+      "density": "comfortable",
+      "reduceMotion": false,
+      "defaultAnswerStyle": "balanced",
+      "defaultCourseCode": "",
+      "language": "en",
+      "showNotifications": true,
+      "confirmCourseRemoval": true,
+      "theme": "dark"
+    },
+    "chatSettings": {
+      "model": "axi-study",
+      "responseStyle": "balanced",
+      "detailLevel": "standard",
+      "systemInstructions": ""
+    },
+    "storageUsage": {
+      "usedBytes": 757760,
+      "limitBytes": 1073741824,
+      "fileCount": 2
+    },
+    "courses": [
+      {
+        "code": "CS 204",
+        "title": "Data Structures",
+        "instructor": "Dr. Example",
+        "color": "blue"
+      },
+      {
+        "code": "MATH 210",
+        "title": "Statistics",
+        "instructor": "Prof. Example",
+        "color": "purple"
+      }
+    ],
+    "files": [
+      {
+        "id": "file-demo-001",
+        "name": "recursion-notes.pdf",
+        "type": "application/pdf",
+        "size": 245760,
+        "courseCode": "CS 204",
+        "uploadedAt": "2026-11-30T19:00:00.000Z",
+        "storageKey": "users/user-demo-001/files/file-demo-001",
+        "downloadUrl": null
+      },
+      {
+        "id": "file-demo-002",
+        "name": "statistics-review.pdf",
+        "type": "application/pdf",
+        "size": 512000,
+        "courseCode": "MATH 210",
+        "uploadedAt": "2026-11-29T18:30:00.000Z",
+        "storageKey": "users/user-demo-001/files/file-demo-002",
+        "downloadUrl": null
+      }
+    ],
+    "feedPosts": [
+      {
+        "id": "post-demo-001",
+        "authorId": "user-demo-001",
+        "name": "Recursion study notes",
+        "description": "A demo study resource shared with the community.",
+        "language": "en",
+        "subjectTag": "ASD",
+        "courseCode": "CS 204",
+        "createdAt": "2026-11-30T19:10:00.000Z",
+        "files": [
+          {
+            "id": "post-file-demo-001",
+            "name": "recursion-notes.pdf",
+            "type": "application/pdf",
+            "size": 245760,
+            "storageKey": "users/user-demo-001/feed/post-demo-001/recursion-notes.pdf",
+            "downloadUrl": null
+          }
+        ],
+        "likeCount": 0,
+        "comments": []
+      }
+    ],
+    "notebooks": [
+      {
+        "id": "public-notebook-asd",
+        "title": "ASD Public Notebook",
+        "visibility": "public",
+        "subjectTag": "ASD",
+        "ownerId": null,
+        "sourcePostIds": [
+          "post-demo-001"
+        ],
+        "sourceFileIds": [],
+        "createdAt": "2026-11-30T19:15:00.000Z",
+        "updatedAt": "2026-11-30T19:15:00.000Z"
+      },
+      {
+        "id": "notebook-demo-001",
+        "title": "My Data Structures Notebook",
+        "visibility": "private",
+        "subjectTag": null,
+        "ownerId": "user-demo-001",
+        "sourcePostIds": [],
+        "sourceFileIds": [
+          "file-demo-001"
+        ],
+        "createdAt": "2026-11-30T19:25:00.000Z",
+        "updatedAt": "2026-11-30T19:25:00.000Z"
+      }
+    ],
+    "profileSections": {
+      "savedPostIds": [],
+      "authoredPostIds": [
+        "post-demo-001"
+      ],
+      "uploadedFileIds": [
+        "file-demo-001",
+        "file-demo-002"
+      ]
+    },
+    "likedPostIds": [],
+    "notifications": [
+      {
+        "id": "notification-demo-001",
+        "type": "post.liked",
+        "recipientId": "user-demo-001",
+        "actorId": "user-demo-002",
+        "postId": "post-demo-001",
+        "count": 1,
+        "read": false,
+        "createdAt": "2026-11-30T20:00:00.000Z"
+      }
+    ],
+    "chats": [
+      {
+        "id": "chat-today",
+        "title": "Reviewing recursion examples",
+        "updatedAt": "2026-11-30T19:20:00.000Z",
+        "messages": []
+      },
+      {
+        "id": "chat-yesterday",
+        "title": "Preparing for statistics quiz",
+        "updatedAt": "2026-11-29T19:54:00.000Z",
+        "messages": []
+      },
+      {
+        "id": "chat-older",
+        "title": "Big-O notation explained",
+        "updatedAt": "2026-11-25T19:39:00.000Z",
+        "messages": []
+      }
+    ],
+    "paginatedResponseExample": {
+      "items": [
+        {
+          "id": "chat-today",
+          "title": "Reviewing recursion examples",
+          "updatedAt": "2026-11-30T19:20:00.000Z"
+        }
+      ],
+      "nextCursor": null,
+      "hasMore": false
+    },
+    "errorResponseExample": {
+      "error": {
+        "code": "STORAGE_QUOTA_EXCEEDED",
+        "message": "Uploading this file would exceed your 1 GB workspace storage limit.",
+        "requestId": "req_01HXYZ"
+      }
+    },
+    "sanctions": [
+      {
+        "id": "sanction-demo-001",
+        "userId": "user-demo-002",
+        "type": "timeout",
+        "reason": "Repeated off-topic comments.",
+        "internalNote": "",
+        "restrictions": [],
+        "issuedById": "admin-demo-001",
+        "createdAt": "2026-11-30T19:00:00.000Z",
+        "expiresAt": "2026-12-03T19:00:00.000Z",
+        "liftedAt": null,
+        "liftedById": null,
+        "liftReason": null,
+        "relatedPostId": null,
+        "relatedCommentId": null,
+        "relatedReportId": "report-demo-001",
+        "applyToExistingContent": "none"
+      },
+      {
+        "id": "sanction-demo-002",
+        "userId": "user-demo-003",
+        "type": "shadowBan",
+        "reason": "Suspected spam network.",
+        "internalNote": "Monitoring for 7 days before escalating.",
+        "restrictions": [],
+        "issuedById": "admin-demo-001",
+        "createdAt": "2026-11-30T19:30:00.000Z",
+        "expiresAt": null,
+        "liftedAt": null,
+        "liftedById": null,
+        "liftReason": null,
+        "relatedPostId": null,
+        "relatedCommentId": null,
+        "relatedReportId": null,
+        "applyToExistingContent": "hide"
+      }
+    ],
+    "reports": [
+      {
+        "id": "report-demo-001",
+        "reporterId": "user-demo-001",
+        "targetType": "comment",
+        "targetId": "comment-demo-001",
+        "category": "spam",
+        "details": "Off-topic comments on several posts.",
+        "status": "actioned",
+        "createdAt": "2026-11-30T18:40:00.000Z",
+        "resolvedById": "admin-demo-001",
+        "resolutionNote": "Timeout issued."
+      }
+    ],
+    "appeals": [
+      {
+        "id": "appeal-demo-001",
+        "sanctionId": "sanction-demo-001",
+        "userId": "user-demo-002",
+        "message": "I believe this was a mistake.",
+        "status": "pending",
+        "response": null,
+        "createdAt": "2026-11-30T20:15:00.000Z",
+        "decidedById": null,
+        "decidedAt": null
+      }
+    ],
+    "auditLog": [
+      {
+        "id": "audit-demo-001",
+        "actorId": "admin-demo-001",
+        "action": "sanction.create",
+        "targetType": "user",
+        "targetId": "user-demo-002",
+        "sanctionId": "sanction-demo-001",
+        "summary": "timeout until 2026-12-03T19:00:00.000Z",
+        "requestId": "req_01HXYZ",
+        "createdAt": "2026-11-30T19:00:00.000Z"
+      }
+    ],
+    "sanctionErrorExample": {
+      "error": {
+        "code": "ACCOUNT_TIMED_OUT",
+        "message": "Your account is in read-only mode until Dec 3, 2026.",
+        "details": [
+          {
+            "reason": "Repeated off-topic comments.",
+            "expiresAt": "2026-12-03T19:00:00.000Z",
+            "sanctionId": "sanction-demo-001"
+          }
+        ],
+        "requestId": "req_01HXYZ"
+      }
+    }
+  }
+}

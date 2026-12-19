@@ -1676,44 +1676,127 @@
 .feed-detail-comment-form,
 .feed-detail-axi-form {
   display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: row;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-control);
+  box-shadow: inset 0 1px 1px color-mix(in srgb, #000 8%, transparent);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background 0.18s ease;
+}
+
+.feed-detail-comment-form:focus-within,
+.feed-detail-axi-form:focus-within {
+  border-color: color-mix(in srgb, var(--text-accent) 68%, var(--line));
+  background: var(--surface-raised);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--text-accent) 12%, transparent),
+    inset 0 1px 1px color-mix(in srgb, #000 6%, transparent);
 }
 
 .feed-detail-comment-form input,
 .feed-detail-axi-form input {
   min-width: 0;
-  height: 38px;
-  flex: 1;
-  padding: 0 11px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-control);
+  height: 34px;
+  flex: 1 1 auto;
+  padding: 0 8px;
+  border: 0;
+  outline: 0;
+  background: transparent;
   color: var(--text);
   font: inherit;
   font-size: 11px;
 }
 
+.feed-detail-comment-form input::placeholder,
+.feed-detail-axi-form input::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+
 .feed-detail-comment-form button,
 .feed-detail-axi-form button {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   flex: 0 0 auto;
   place-items: center;
   border: 0;
-  border-radius: 50%;
-  background: var(--text-accent);
+  border-radius: 10px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--text-accent) 86%, #fff),
+    var(--text-accent)
+  );
   color: #111;
   cursor: pointer;
+  box-shadow:
+    0 5px 14px color-mix(in srgb, var(--text-accent) 24%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    filter 0.18s ease;
 }
 
-.feed-detail-comment-form button img,
-.feed-detail-axi-form button img {
-  width: 20px;
-  height: 20px;
-  object-fit: contain;
-  transform: rotate(-90deg);
+.feed-detail-comment-form button:hover:not(:disabled),
+.feed-detail-axi-form button:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    0 7px 18px color-mix(in srgb, var(--text-accent) 30%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.feed-detail-comment-form button:active:not(:disabled),
+.feed-detail-axi-form button:active:not(:disabled) {
+  transform: translateY(0) scale(0.96);
+}
+
+.feed-detail-comment-form button:focus-visible,
+.feed-detail-axi-form button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.feed-detail-comment-form button:disabled,
+.feed-detail-axi-form button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+  box-shadow: none;
+}
+
+.feed-detail-comment-form button svg,
+.feed-detail-axi-form button svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.feed-detail-axi-loading {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: feed-detail-axi-spin 0.7s linear infinite;
+}
+
+@keyframes feed-detail-axi-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .feed-detail-axi {
@@ -1856,6 +1939,55 @@
 }
 
 @media (max-width: 580px) {
+  .feed-page {
+    padding-top: 8px;
+  }
+
+  .feed-heading {
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+
+  .feed-heading h1 {
+    font-size: 26px;
+  }
+
+  .feed-subtitle {
+    max-width: 330px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .feed-toolbar {
+    gap: 9px;
+  }
+
+  .feed-search {
+    min-height: 44px;
+    padding-inline: 14px;
+    border-radius: 12px;
+  }
+
+  .feed-create-trigger {
+    min-height: 42px;
+    border-radius: 11px;
+  }
+
+  .feed-filters {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+    margin-bottom: 16px;
+  }
+
+  .feed-filter-chip {
+    width: 100%;
+    min-height: 36px;
+    padding-inline: 8px;
+    border-radius: 10px;
+    font-size: 10px;
+  }
+
   .feed-detail-feature {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import type { interfaceText } from '../i18n'
 
 export type ChatSettings = {
   model: string
@@ -10,6 +11,7 @@ export type ChatSettings = {
 type ChatSettingsModalProps = {
   open: boolean
   settings: ChatSettings
+  text: typeof interfaceText.en
   onClose: () => void
   onSave: (settings: ChatSettings) => boolean | void
 }
@@ -23,11 +25,13 @@ function SettingsDropdown({
   label,
   value,
   options,
+  chooseLabel,
   onChange,
 }: {
   label: string
   value: string
   options: DropdownOption[]
+  chooseLabel: string
   onChange: (value: string) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -93,7 +97,7 @@ function SettingsDropdown({
           }
         }}
       >
-        <span>{selectedOption?.label ?? 'Choose'}</span>
+        <span>{selectedOption?.label ?? chooseLabel}</span>
         <span className={`chat-settings-dropdown-chevron${open ? ' open' : ''}`} aria-hidden="true">⌄</span>
       </button>
       {open && (
@@ -124,7 +128,7 @@ function SettingsDropdown({
   )
 }
 
-export default function ChatSettingsModal({ open, settings, onClose, onSave }: ChatSettingsModalProps) {
+export default function ChatSettingsModal({ open, settings, text, onClose, onSave }: ChatSettingsModalProps) {
   const [draft, setDraft] = useState(settings)
   const [saveError, setSaveError] = useState('')
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -171,12 +175,12 @@ export default function ChatSettingsModal({ open, settings, onClose, onSave }: C
     try {
       const saved = onSave(draft)
       if (saved === false) {
-        setSaveError('Your settings could not be saved. Please try again.')
+        setSaveError(text.chatSettingsSaveError)
         return
       }
       onClose()
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'Your settings could not be saved.')
+    } catch {
+      setSaveError(text.chatSettingsSaveErrorGeneric)
     }
   }
 
@@ -196,38 +200,39 @@ export default function ChatSettingsModal({ open, settings, onClose, onSave }: C
       >
         <header className="chat-settings-header">
           <div>
-            <p className="section-kicker">PERSONALIZE YOUR AI</p>
-            <h2 id="chat-settings-title">Chat settings</h2>
-            <p>Choose how your study assistant responds.</p>
+            <p className="section-kicker">{text.chatSettingsKicker}</p>
+            <h2 id="chat-settings-title">{text.chatSettings}</h2>
+            <p>{text.chatSettingsIntro}</p>
           </div>
-          <button ref={closeButtonRef} className="chat-settings-close" type="button" onClick={onClose} aria-label="Close chat settings">
+          <button ref={closeButtonRef} className="chat-settings-close" type="button" onClick={onClose} aria-label={text.chatSettingsClose}>
             ×
           </button>
         </header>
 
         <form onSubmit={handleSubmit}>
           <div className="chat-settings-field">
-            <span><strong>AI model</strong><small>Choose the model for this chat.</small></span>
+            <span><strong>{text.chatSettingsAiModel}</strong><small>{text.chatSettingsAiModelHelp}</small></span>
             <SettingsDropdown
-              label="AI model"
+              label={text.chatSettingsAiModel}
               value={draft.model}
               options={[
-                { value: 'axi-study', label: 'AXI Study' },
-                { value: 'axi-fast', label: 'AXI Fast' },
-                { value: 'axi-reasoning', label: 'AXI Reasoning' },
+                { value: 'axi-study', label: text.chatSettingsModelStudy },
+                { value: 'axi-fast', label: text.chatSettingsModelFast },
+                { value: 'axi-reasoning', label: text.chatSettingsModelReasoning },
               ]}
+              chooseLabel={text.chatSettingsChoose}
               onChange={(model) => setDraft({ ...draft, model })}
             />
           </div>
 
           <fieldset className="chat-settings-options">
-            <legend>Response style</legend>
-            <p>Set the tone and structure of answers.</p>
+            <legend>{text.chatSettingsResponseStyle}</legend>
+            <p>{text.chatSettingsResponseStyleHelp}</p>
             <div className="chat-settings-choice-grid">
               {([
-                ['balanced', 'Balanced', 'Clear, helpful explanations'],
-                ['concise', 'Concise', 'Key points without extra detail'],
-                ['step-by-step', 'Step by step', 'Break problems into stages'],
+                ['balanced', text.chatSettingsBalanced, text.chatSettingsBalancedHelp],
+                ['concise', text.chatSettingsConcise, text.chatSettingsConciseHelp],
+                ['step-by-step', text.chatSettingsStepByStep, text.chatSettingsStepByStepHelp],
               ] as const).map(([value, label, description]) => (
                 <label className={`chat-settings-choice${draft.responseStyle === value ? ' selected' : ''}`} key={value}>
                   <input
@@ -244,15 +249,16 @@ export default function ChatSettingsModal({ open, settings, onClose, onSave }: C
           </fieldset>
 
           <div className="chat-settings-field">
-            <span><strong>Explanation detail</strong><small>Control how much context the assistant includes.</small></span>
+            <span><strong>{text.chatSettingsDetail}</strong><small>{text.chatSettingsDetailHelp}</small></span>
             <SettingsDropdown
-              label="Explanation detail"
+              label={text.chatSettingsDetail}
               value={draft.detailLevel}
               options={[
-                { value: 'brief', label: 'Brief' },
-                { value: 'standard', label: 'Standard' },
-                { value: 'in-depth', label: 'In depth' },
+                { value: 'brief', label: text.chatSettingsBrief },
+                { value: 'standard', label: text.chatSettingsStandard },
+                { value: 'in-depth', label: text.chatSettingsInDepth },
               ]}
+              chooseLabel={text.chatSettingsChoose}
               onChange={(detailLevel) => {
                 if (detailLevel === 'brief' || detailLevel === 'standard' || detailLevel === 'in-depth') {
                   setDraft({ ...draft, detailLevel })
@@ -262,12 +268,12 @@ export default function ChatSettingsModal({ open, settings, onClose, onSave }: C
           </div>
 
           <label className="chat-settings-instructions">
-            <span><strong>Custom instructions</strong><small>Optional context for your AI study assistant.</small></span>
+            <span><strong>{text.chatSettingsInstructions}</strong><small>{text.chatSettingsInstructionsHelp}</small></span>
             <textarea
               value={draft.systemInstructions}
               maxLength={1200}
               rows={4}
-              placeholder="For example: explain concepts using examples from my course notes."
+              placeholder={text.chatSettingsPlaceholder}
               onChange={(event) => setDraft({ ...draft, systemInstructions: event.target.value })}
             />
             <small className="chat-settings-count">{draft.systemInstructions.length}/1200</small>
@@ -275,8 +281,8 @@ export default function ChatSettingsModal({ open, settings, onClose, onSave }: C
 
           {saveError && <p className="chat-settings-error" role="alert">{saveError}</p>}
           <footer className="chat-settings-actions">
-            <button className="chat-settings-cancel" type="button" onClick={onClose}>Cancel</button>
-            <button className="primary-button" type="submit">Save preferences</button>
+            <button className="chat-settings-cancel" type="button" onClick={onClose}>{text.cancel}</button>
+            <button className="primary-button" type="submit">{text.chatSettingsSavePreferences}</button>
           </footer>
         </form>
       </section>

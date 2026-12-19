@@ -6,59 +6,7 @@ import {
   type AuthResult,
   type GoogleLoginRequest,
 } from "../auth";
-
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize: (config: {
-            client_id: string;
-            callback: (response: { credential: string }) => void;
-          }) => void;
-          renderButton: (
-            parent: HTMLElement,
-            options: {
-              type: "standard";
-              theme: "outline";
-              size: "large";
-              text: "continue_with";
-              shape: "pill";
-              width: number;
-            },
-          ) => void;
-        };
-      };
-    };
-  }
-}
-
-let googleScriptPromise: Promise<void> | null = null;
-
-function loadGoogleScript() {
-  if (window.google) return Promise.resolve();
-  if (googleScriptPromise) return googleScriptPromise;
-
-  googleScriptPromise = new Promise((resolve, reject) => {
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      'script[src="https://accounts.google.com/gsi/client"]',
-    );
-    const script = existingScript ?? document.createElement("script");
-
-    if (!existingScript) {
-      script.src = "https://accounts.google.com/gsi/client";
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-    }
-
-    const handleLoad = () => resolve();
-    const handleError = () => reject(new Error("Google sign-in could not be loaded."));
-    script.addEventListener("load", handleLoad, { once: true });
-    script.addEventListener("error", handleError, { once: true });
-  });
-  return googleScriptPromise;
-}
+import { loadGoogleIdentityServices } from "../utils/google";
 
 type LoginPageProps = {
   onAuthenticated: () => void
@@ -88,7 +36,7 @@ const LoginPage = ({ onAuthenticated }: LoginPageProps) => {
     }
 
     let cancelled = false;
-    loadGoogleScript()
+    loadGoogleIdentityServices()
       .then(() => {
         if (cancelled || googleInitialized.current || !window.google || !googleContainerRef.current) return;
         googleInitialized.current = true;
@@ -161,7 +109,7 @@ const LoginPage = ({ onAuthenticated }: LoginPageProps) => {
   };
 
   return (
-    <main>
+    <main className="login-page">
       <div className="container">
         <section className="brand-block" aria-labelledby="page-title">
           <div className="eyebrow">Memex</div>

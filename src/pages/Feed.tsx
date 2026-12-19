@@ -11,7 +11,6 @@ import {
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import uploadIcon from '../assets/upload.png'
 import addIcon from '../assets/add.svg'
-import arrowRightIcon from '../assets/arrow-right.png'
 import shareIcon from '../assets/share.svg'
 import { askAxi } from '../services/axi'
 import {
@@ -24,6 +23,7 @@ import {
 import type { StoredRepository, StoredRepositoryFile } from '../workspaceStorage'
 import { readSavedProfile } from '../storage/profile'
 import type { interfaceText } from '../i18n'
+import ConfirmDialog from '../components/ConfirmDialog'
 
 export type FeedAction = 'create-repository' | 'add-files'
 const subjectTags = ['SM', 'ISE', 'HIS', 'EF', 'ASD', 'AM', 'ALG'] as const
@@ -33,6 +33,8 @@ type FeedFilter = 'all' | SubjectTag
 type FeedProps = {
   text: typeof interfaceText.en
   requestedAction: FeedAction | null
+  repositoryId?: string
+  profilePhoto?: string
   onActionHandled: () => void
 }
 
@@ -577,7 +579,13 @@ function FileQuickViewer({
   )
 }
 
-export default function Feed({ text, requestedAction, onActionHandled }: FeedProps) {
+export default function Feed({
+  text,
+  requestedAction,
+  repositoryId,
+  profilePhoto,
+  onActionHandled,
+}: FeedProps) {
   const [query, setQuery] = useState('')
   const [activeFilter, setActiveFilter] = useState<FeedFilter>('all')
   const [feedAnswer, setFeedAnswer] = useState('')
@@ -593,6 +601,11 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
   const [inspectedItemId, setInspectedItemId] = useState<string | null>(null)
   const [selectedPreviewFileId, setSelectedPreviewFileId] = useState<string | null>(null)
   const [openMenuItemId, setOpenMenuItemId] = useState<string | null>(null)
+  const [pendingFeedDelete, setPendingFeedDelete] = useState<EnrichedFeedItem | null>(null)
+  const [pendingCommentDelete, setPendingCommentDelete] = useState<{
+    itemId: string
+    comment: FeedComment
+  } | null>(null)
   const [likedItemIds, setLikedItemIds] = useLocalStorageIds('memex-feed-likes')
   const [savedItemIds, setSavedItemIds] = useLocalStorageIds('memex-feed-saved')
   const [commentsByItem, setCommentsByItem] = useState<Record<string, FeedComment[]>>(() => {
@@ -686,7 +699,10 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
   const availableRepositories = repositories
 
   const activeAction = requestedAction
-  const targetRepositoryId = selectedRepositoryId || availableRepositories[0]?.id || ''
+  const targetRepositoryId = selectedRepositoryId
+    || availableRepositories.find((repository) => repository.id === repositoryId)?.id
+    || availableRepositories[0]?.id
+    || ''
 
   const enrichedItems = useMemo(
     () => buildFeedItems(repositories, repositoryFiles),
@@ -839,10 +855,6 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
     const attachedFile = item.primaryVisual ?? item.primaryPdf ?? item.files[0]
     const deletesPost = !attachedFile || item.files.length === 1
     const description = attachedFile?.name ?? item.name
-    if (!window.confirm(`Delete "${description}" from the feed?${deletesPost ? ' This will also delete the post.' : ''}`)) {
-      return
-    }
-
     try {
       if (deletesPost) {
         await deleteRepositoryAndFiles(item.repositoryId)
@@ -868,6 +880,20 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
         `Could not delete "${description}": ${error instanceof Error ? error.message : 'Unknown storage error.'}`,
       )
     }
+  }
+
+  function deleteComment(itemId: string, commentId: string) {
+    setCommentsByItem((current) => {
+      const remaining = (current[itemId] ?? []).filter(
+        (itemComment) => itemComment.id !== commentId,
+      )
+      if (remaining.length === 0) {
+        const next = { ...current }
+        delete next[itemId]
+        return next
+      }
+      return { ...current, [itemId]: remaining }
+    })
   }
 
   return (
@@ -912,7 +938,7 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
               <a className="secondary-button feed-create-trigger" href="#repository-create">
                 Create post
               </a>
-              <a className="secondary-button feed-create-trigger" href="#repository-files">
+              <a className="secondary-button feed-create-trigger" href="#feed-add-files">
                 Upload File 
               </a>
             </div>
@@ -1249,7 +1275,6 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
                       </p>
                     </div>
                     {(() => {
-                      const profile = readSavedProfile().profile
                       const itemComments = commentsByItem[inspectedItem.id] ?? []
                       const liked = likedItemIds.includes(inspectedItem.id)
                       const saved = savedItemIds.includes(inspectedItem.id)
@@ -1257,8 +1282,8 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
                         <div className="feed-detail-social">
                           <div className="feed-detail-author">
                             <span className="feed-detail-author-avatar" aria-hidden="true">
-                              {profile.photo
-                                ? <img src={profile.photo} alt="" />
+                              {profilePhoto
+                                ? <img src={profilePhoto} alt="" />
                                 : <img src={addIcon} alt="" />}
                             </span>
                             <div>
@@ -1330,16 +1355,9 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
                                       type="button"
                                       className="feed-detail-comment-delete"
                                       aria-label={`Delete comment: ${comment.text}`}
-                                      onClick={() => setCommentsByItem((current) => {
-                                        const remaining = (current[inspectedItem.id] ?? []).filter(
-                                          (itemComment) => itemComment.id !== comment.id,
-                                        )
-                                        if (remaining.length === 0) {
-                                          const next = { ...current }
-                                          delete next[inspectedItem.id]
-                                          return next
-                                        }
-                                        return { ...current, [inspectedItem.id]: remaining }
+                                      onClick={() => setPendingCommentDelete({
+                                        itemId: inspectedItem.id,
+                                        comment,
                                       })}
                                     >
                                       ×
@@ -1361,7 +1379,7 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
                                     {
                                       id: crypto.randomUUID(),
                                       text: value,
-                                      photo: profile.photo,
+                                      photo: profilePhoto ?? '',
                                     },
                                   ],
                                 }))
@@ -1375,7 +1393,9 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
                                 aria-label="Write a comment"
                               />
                               <button type="submit" aria-label="Send comment">
-                                <img src={addIcon} alt="" />
+                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                  <path d="M12 5v14M5 12h14" />
+                                </svg>
                               </button>
                             </form>
                           </div>
@@ -1443,7 +1463,13 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
                         aria-label="Ask AXI about this post"
                       />
                       <button type="submit" disabled={loading} aria-label="Send to AXI">
-                        {loading ? '...' : <img src={arrowRightIcon} alt="" />}
+                        {loading ? (
+                          <span className="feed-detail-axi-loading" aria-hidden="true" />
+                        ) : (
+                          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="m6 11 6-6 6 6M12 5v14" />
+                          </svg>
+                        )}
                       </button>
                     </form>
                   </section>
@@ -1612,7 +1638,7 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
                                 type="button"
                                 onClick={() => {
                                   setOpenMenuItemId(null)
-                                  void handleDeleteFeedItem(item)
+                                  setPendingFeedDelete(item)
                                 }}
                               >
                                 Delete post
@@ -1643,6 +1669,30 @@ export default function Feed({ text, requestedAction, onActionHandled }: FeedPro
             </div>
           ))}
       </section>
+      {pendingFeedDelete && (
+        <ConfirmDialog
+          title={`Delete "${pendingFeedDelete.name}"?`}
+          description="This feed item and its associated data will be permanently deleted."
+          confirmLabel="Delete from Feed"
+          onCancel={() => setPendingFeedDelete(null)}
+          onConfirm={async () => {
+            await handleDeleteFeedItem(pendingFeedDelete)
+            setPendingFeedDelete(null)
+          }}
+        />
+      )}
+      {pendingCommentDelete && (
+        <ConfirmDialog
+          title="Delete this comment?"
+          description="This comment will be permanently removed."
+          confirmLabel="Delete comment"
+          onCancel={() => setPendingCommentDelete(null)}
+          onConfirm={() => {
+            deleteComment(pendingCommentDelete.itemId, pendingCommentDelete.comment.id)
+            setPendingCommentDelete(null)
+          }}
+        />
+      )}
     </>
   )
 }

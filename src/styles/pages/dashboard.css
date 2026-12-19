@@ -674,7 +674,7 @@
 }
 
 .app-shell[data-page='dashboard'] .main-content {
-  padding-bottom: 6px;
+  padding: 0 16px 6px;
 }
 
 .app-shell[data-page='dashboard'] .status-message:empty,
@@ -749,11 +749,12 @@
 }
 
 .app-shell[data-page='dashboard'] .topbar-heading {
-  min-height: 68px;
+  display: flex;
+  min-height: 54px;
 }
 
 .app-shell[data-page='dashboard'] .topbar-secondary-row.has-welcome {
-  padding: 25px 0 21px 10px;
+  padding: 39px 0 26px;
 }
 
 .app-shell[data-page='dashboard'] .topbar-secondary-row.has-welcome .topbar-welcome,
@@ -762,12 +763,14 @@
 }
 
 .app-shell[data-page='dashboard'] .topbar-welcome h1 {
-  font-size: clamp(26px, 2.5vw, 32px);
+  font-size: clamp(25px, 2.2vw, 28px);
   letter-spacing: -0.5px;
 }
 
 .app-shell[data-page='dashboard'] .topbar-welcome .welcome-copy {
+  margin-top: 4px;
   font-size: 13px;
+  line-height: 1.3;
 }
 
 .app-shell[data-page='dashboard'] .topbar-actions .topbar-button {
@@ -780,8 +783,8 @@
 }
 
 .app-shell[data-page='dashboard'] .stat-card {
-  min-height: 88px;
-  padding: 14px;
+  min-height: 74px;
+  padding: 12px 14px;
   border-color: var(--line);
   border-radius: var(--radius-card);
   background: var(--surface-card);
@@ -1068,42 +1071,43 @@
 }
 
 .app-shell[data-page='dashboard'] .topbar-heading {
-  min-height: 72px;
+  min-height: 54px;
 }
 
 .app-shell[data-page='dashboard'] .topbar-secondary-row.has-welcome {
-  padding: 31px 0 37px 10px;
+  padding: 39px 0 26px;
 }
 
 .app-shell[data-page='dashboard'] .topbar-welcome h1 {
-  font-size: clamp(29px, 2.5vw, 34px);
+  font-size: clamp(25px, 2.2vw, 28px);
 }
 
 .app-shell[data-page='dashboard'] .stats-grid {
   gap: 18px;
+  grid-template-rows: 74px;
 }
 
 .app-shell[data-page='dashboard'] .stat-card {
-  min-height: 92px;
-  padding: 15px 16px;
+  min-height: 74px;
+  padding: 12px 14px;
   background: linear-gradient(115deg, var(--surface-card), var(--surface-raised));
 }
 
 .app-shell[data-page='dashboard'] .stat-icon {
-  width: 58px;
-  height: 58px;
+  width: 44px;
+  height: 44px;
   border-radius: 15px;
 }
 
 .app-shell[data-page='dashboard'] .stat-icon img {
-  width: 34px;
-  height: 34px;
+  width: 24px;
+  height: 24px;
 }
 
 .app-shell[data-page='dashboard'] .stat-icon svg {
   display: block;
-  width: 27px;
-  height: 27px;
+  width: 22px;
+  height: 22px;
 }
 
 .app-shell[data-page='dashboard'] .dashboard-panels {

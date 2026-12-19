@@ -15,14 +15,19 @@ import {
 } from './workspaceStorage'
 import type { StoredFile } from './workspaceStorage'
 import ChatSettingsModal, { type ChatSettings } from './components/ChatSettingsModal'
+import ConfirmDialog from './components/ConfirmDialog'
 import type { ChatSession } from './components/ChatSidebarWithHistory'
 import Dashboard from './pages/Dashboard'
 import Courses from './pages/Courses'
 import Files from './pages/Files'
 import ProfilePage from './pages/Profile'
+import Notifications from './pages/Notifications'
 import Settings from './pages/Settings'
 import AskAxi from './pages/AskAxi'
 import Feed from './pages/Feed'
+import Notebooks from './pages/Notebooks'
+import NotebookWorkspace from './pages/NotebookWorkspace'
+import NotebookCreate from './pages/NotebookCreate'
 import { interfaceText } from './i18n'
 import type {
   AnswerStyle,
@@ -46,16 +51,33 @@ const courseColors: Course['color'][] = ['blue', 'purple', 'green']
 const username = 'Younes'
 const storageLimit = 1 * 1024 ** 3
 
+type Confirmation = {
+  title: string
+  description: string
+  confirmLabel: string
+  onConfirm: () => void | Promise<void>
+}
+
 function toAnswerStyle(value: string): AnswerStyle {
   return value === 'concise' || value === 'step-by-step' ? value : 'balanced'
 }
 
 function getPageFromHash(defaultPage: HomePage = 'dashboard'): PageName {
-  const page = window.location.hash.slice(1)
-  return page === 'feed' || page === 'repository-create' || page === 'repository-files'
-    || page === 'courses' || page === 'files' || page === 'profile' || page === 'ask-axi' || page === 'settings'
+  const page = window.location.hash.slice(1).split('?')[0]
+  return page === 'feed' || page === 'feed-add-files' || page === 'notebooks' || page === 'notebook-create' || page === 'repository-create' || page === 'repository-files'
+    || page === 'courses' || page === 'files' || page === 'profile' || page === 'notifications' || page === 'ask-axi' || page === 'settings'
     ? page
     : defaultPage
+}
+
+function getHashParameter(name: string): string {
+  const query = window.location.hash.slice(1).split('?')[1] ?? ''
+  return new URLSearchParams(query).get(name) ?? ''
+}
+
+function getRepositoryReturnPage(): 'feed' | 'notebooks' | 'ask-axi' {
+  const returnPage = getHashParameter('return')
+  return returnPage === 'notebooks' || returnPage === 'ask-axi' ? returnPage : 'feed'
 }
 
 function App() {
@@ -100,8 +122,11 @@ function App() {
   const profileRef = useRef(profile)
   const [profilePopoverOpen, setProfilePopoverOpen] = useState(false)
   const [storageReportOpen, setStorageReportOpen] = useState(false)
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const text = interfaceText[preferences.language]
   const activeChat = chatSessions.find((session) => session.id === activeChatId)
+  const repositoryReturnPage = getRepositoryReturnPage()
+  const repositoryId = getHashParameter('repositoryId')
 
   function saveChatSessions(nextSessions: ChatSession[]) {
     setChatSessions(nextSessions)
@@ -278,8 +303,7 @@ function App() {
     }
   }
 
-  function resetSettings() {
-    if (!window.confirm(`${text.resetSettings}?`)) return
+  function performResetSettings() {
     setPreferences(defaultPreferences)
     setAnswerStyle(defaultPreferences.defaultAnswerStyle)
     setAskCourseCode(defaultPreferences.defaultCourseCode)
@@ -290,6 +314,16 @@ function App() {
     } catch {
       setStatus('Settings were reset, but could not be saved in this browser.')
     }
+
+  }
+
+  function resetSettings() {
+    setConfirmation({
+      title: 'Reset settings?',
+      description: 'Your appearance, language, and study preferences will return to their defaults.',
+      confirmLabel: 'Reset settings',
+      onConfirm: performResetSettings,
+    })
   }
 
   useEffect(() => () => {
@@ -300,6 +334,49 @@ function App() {
     ? files.filter((file) => file.courseCode === selectedCourseCode)
     : files
   const askCourseSelection = courses.some((course) => course.code === askCourseCode) ? askCourseCode : ''
+  const askAxiProps = {
+    text,
+    courses,
+    files,
+    chatSessions,
+    activeChatId,
+    now,
+    heading: activeChat?.title ?? getAskGreeting(now, courses, files, askCourseSelection, preferences.language),
+    askCourseSelection,
+    answerStyle,
+    askFileId,
+    askPrompt,
+    chatAttachments,
+    chatAttachmentError,
+    chatImageInputRef,
+    chatFileInputRef,
+    onStartNewChat: startNewChat,
+    onSelectChat: (session: ChatSession) => {
+      setActiveChatId(session.id)
+      setAskPrompt('')
+      setChatAttachments([])
+      setChatAttachmentError('')
+    },
+    onDeleteChat: deleteChat,
+    onRenameChat: renameChat,
+    onOpenChatSettings: () => setChatSettingsOpen(true),
+    onPromptChange: setAskPrompt,
+    onRemoveAttachment: (id: string) =>
+      setChatAttachments((current) => current.filter((attachment) => attachment.id !== id)),
+    onAnswerStyleChange: (value: string) => setAnswerStyle(toAnswerStyle(value)),
+    onCourseChange: (value: string) => {
+      setAskCourseCode(value)
+      if (askFileId && files.find((file) => file.id === askFileId)?.courseCode !== value) {
+        setAskFileId('')
+      }
+    },
+    onFileChange: (value: string) => {
+      setAskFileId(value)
+      const selectedFile = files.find((file) => file.id === value)
+      if (selectedFile?.courseCode) setAskCourseCode(selectedFile.courseCode)
+    },
+    onAttachmentChange: handleChatAttachmentChange,
+  }
   const storageUsed = files.reduce((size, file) => size + file.file.size, 0)
   const storageRemaining = Math.max(0, storageLimit - storageUsed)
   const storagePercent = Math.min(100, (storageUsed / storageLimit) * 100)
@@ -337,7 +414,7 @@ function App() {
     const input = event.currentTarget
     const batchSize = selectedFiles.reduce((size, file) => size + file.size, 0)
     if (storageUsed + pendingUploadBytes.current + batchSize > storageLimit) {
-      setStatus(`Not enough storage. You have ${formatStorageCapacity(storageRemaining)} remaining out of 1 GB.`)
+      setStatus(`Not enough storage. You have ${formatStorageCapacity(storageRemaining)} remaining out of ${formatStorageCapacity(storageLimit)}.`)
       input.value = ''
       return
     }
@@ -395,10 +472,20 @@ function App() {
       setStatus(`File could not be removed from storage: ${error instanceof Error ? error.message : 'Unknown storage error.'}`)
       return
     }
+
     URL.revokeObjectURL(file.url)
     fileUrls.current.delete(file.url)
     setFiles((current) => current.filter((item) => item.id !== file.id))
     setStatus(`${file.file.name} was removed.`)
+  }
+
+  function requestRemoveFile(file: StudyFile) {
+    setConfirmation({
+      title: `Remove "${file.file.name}"?`,
+      description: 'This file will be removed from your storage. This action cannot be undone.',
+      confirmLabel: 'Remove file',
+      onConfirm: () => handleRemoveFile(file),
+    })
   }
 
   async function handleAssignFileCourse(file: StudyFile, courseCode: string) {
@@ -419,23 +506,32 @@ function App() {
   }
 
   async function handleRemoveCourse(course: Course) {
-    if (
-      preferences.confirmCourseRemoval
-      && !window.confirm(`Remove ${course.title}? Its files will stay in My Files.`)
-    ) return
-
     try {
       await deleteCourseAndUnassignFiles(course.code)
     } catch (error) {
       setStatus(`Course could not be removed from storage: ${error instanceof Error ? error.message : 'Unknown storage error.'}`)
       return
     }
+
     setCourses((current) => current.filter((item) => item.code !== course.code))
     setFiles((current) => current.map((file) => (
       file.courseCode === course.code ? { ...file, courseCode: '' } : file
     )))
     if (selectedCourseCode === course.code) setSelectedCourseCode(null)
     setStatus(`${course.title} was removed. Its files are still available in My Files.`)
+  }
+
+  function requestRemoveCourse(course: Course) {
+    if (!preferences.confirmCourseRemoval) {
+      void handleRemoveCourse(course)
+      return
+    }
+    setConfirmation({
+      title: `Remove "${course.title}"?`,
+      description: 'The course will be removed, but its files will stay in My Files.',
+      confirmLabel: 'Remove course',
+      onConfirm: () => handleRemoveCourse(course),
+    })
   }
 
   function handleProfilePhotoChange(event: ChangeEvent<HTMLInputElement>) {
@@ -501,9 +597,9 @@ function App() {
             {text.overview}
           </a>
           <a
-            className={`nav-item${activeSection === 'feed' || activeSection === 'repository-create' || activeSection === 'repository-files' ? ' active' : ''}`}
+            className={`nav-item${activeSection === 'feed' || activeSection === 'feed-add-files' || (activeSection === 'repository-create' || activeSection === 'repository-files') && repositoryReturnPage === 'feed' ? ' active' : ''}`}
             href="#feed"
-            aria-current={activeSection === 'feed' || activeSection === 'repository-create' || activeSection === 'repository-files' ? 'page' : undefined}
+            aria-current={activeSection === 'feed' || activeSection === 'feed-add-files' || (activeSection === 'repository-create' || activeSection === 'repository-files') && repositoryReturnPage === 'feed' ? 'page' : undefined}
           >
             <span className="nav-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none">
@@ -523,9 +619,9 @@ function App() {
             {text.profile}
           </a>
           <a
-            className={`nav-item${activeSection === 'ask-axi' ? ' active' : ''}`}
+            className={`nav-item${activeSection === 'ask-axi' || activeSection === 'notebooks' || activeSection === 'notebook-create' || (activeSection === 'repository-create' || activeSection === 'repository-files') && (repositoryReturnPage === 'ask-axi' || repositoryReturnPage === 'notebooks') ? ' active' : ''}`}
             href="#ask-axi"
-            aria-current={activeSection === 'ask-axi' ? 'page' : undefined}
+            aria-current={activeSection === 'ask-axi' || activeSection === 'notebooks' || activeSection === 'notebook-create' || (activeSection === 'repository-create' || activeSection === 'repository-files') && (repositoryReturnPage === 'ask-axi' || repositoryReturnPage === 'notebooks') ? 'page' : undefined}
           >
             <span className="nav-icon" aria-hidden="true">✦</span>
             {text.askAxi}
@@ -715,8 +811,14 @@ function App() {
                   ? text.files
                   : activeSection === 'profile'
                     ? text.profile
-                    : activeSection === 'feed'
+                    : activeSection === 'notifications'
+                      ? text.notifications
+                    : activeSection === 'feed' || activeSection === 'feed-add-files'
                       ? 'Feed'
+                      : activeSection === 'notebooks'
+                        ? 'Notebooks'
+                      : activeSection === 'notebook-create'
+                        ? 'Create notebook'
                       : activeSection === 'repository-create'
                         ? text.createRepository
                         : activeSection === 'repository-files'
@@ -728,7 +830,12 @@ function App() {
                           : text.overview}
             </p>
             <div className="topbar-icons">
-              <button className="icon-button" type="button" aria-label={text.notifications}>
+              <button
+                className="icon-button"
+                type="button"
+                aria-label={text.notifications}
+                onClick={() => { window.location.hash = 'notifications' }}
+              >
                 <img className="topbar-icon-image" src={notificationIcon} alt="" />
               </button>
               <button
@@ -807,58 +914,25 @@ function App() {
           />
         )}
 
-        {activeSection === 'ask-axi' && (
-          <AskAxi
+        {activeSection === 'ask-axi' && <AskAxi {...askAxiProps} />}
+
+        {(activeSection === 'feed' || activeSection === 'feed-add-files' || activeSection === 'repository-create') && (
+          <Feed
             text={text}
-            courses={courses}
-            files={files}
-            chatSessions={chatSessions}
-            activeChatId={activeChatId}
-            now={now}
-            heading={activeChat?.title ?? getAskGreeting(now, courses, files, askCourseSelection, preferences.language)}
-            askCourseSelection={askCourseSelection}
-            answerStyle={answerStyle}
-            askFileId={askFileId}
-            askPrompt={askPrompt}
-            chatAttachments={chatAttachments}
-            chatAttachmentError={chatAttachmentError}
-            chatImageInputRef={chatImageInputRef}
-            chatFileInputRef={chatFileInputRef}
-            onStartNewChat={startNewChat}
-            onSelectChat={(session) => {
-              setActiveChatId(session.id)
-              setAskPrompt('')
-              setChatAttachments([])
-              setChatAttachmentError('')
-            }}
-            onDeleteChat={deleteChat}
-            onRenameChat={renameChat}
-            onOpenChatSettings={() => setChatSettingsOpen(true)}
-            onPromptChange={setAskPrompt}
-            onRemoveAttachment={(id) => setChatAttachments((current) => current.filter((attachment) => attachment.id !== id))}
-            onAnswerStyleChange={(value) => setAnswerStyle(toAnswerStyle(value))}
-            onCourseChange={(value) => {
-              setAskCourseCode(value)
-              if (askFileId && files.find((file) => file.id === askFileId)?.courseCode !== value) {
-                setAskFileId('')
-              }
-            }}
-            onFileChange={(value) => {
-              setAskFileId(value)
-              const selectedFile = files.find((file) => file.id === value)
-              if (selectedFile?.courseCode) setAskCourseCode(selectedFile.courseCode)
-            }}
-            onAttachmentChange={handleChatAttachmentChange}
+            requestedAction={activeSection === 'repository-create' ? 'create-repository' : activeSection === 'feed-add-files' ? 'add-files' : null}
+            repositoryId={repositoryId}
+            profilePhoto={profile.photo}
+            onActionHandled={() => { window.location.hash = repositoryReturnPage }}
           />
         )}
 
-        {(activeSection === 'feed' || activeSection === 'repository-create' || activeSection === 'repository-files') && (
-          <Feed
-            text={text}
-            requestedAction={activeSection === 'repository-create' ? 'create-repository' : activeSection === 'repository-files' ? 'add-files' : null}
-            onActionHandled={() => { window.location.hash = 'feed' }}
-          />
+        {activeSection === 'repository-files' && (
+          <NotebookWorkspace repositoryId={repositoryId} />
         )}
+
+        {activeSection === 'notebook-create' && <NotebookCreate />}
+
+        {activeSection === 'notebooks' && <Notebooks />}
 
                 {activeSection === 'courses' && (
           <Courses
@@ -877,7 +951,7 @@ function App() {
               setSelectedCourseCode(courseCode)
               window.location.hash = 'files'
             }}
-            onRemoveCourse={handleRemoveCourse}
+            onRemoveCourse={requestRemoveCourse}
             onRetryLoad={() => setWorkspaceLoadAttempt((attempt) => attempt + 1)}
           />
         )}
@@ -897,7 +971,7 @@ function App() {
             onShowAll={() => setSelectedCourseCode(null)}
             onChooseFiles={() => fileInputRef.current?.click()}
             onAssignCourse={handleAssignFileCourse}
-            onRemoveFile={handleRemoveFile}
+            onRemoveFile={requestRemoveFile}
             onRetryLoad={() => setWorkspaceLoadAttempt((attempt) => attempt + 1)}
           />
         )}
@@ -910,12 +984,19 @@ function App() {
             profilePhotoInputRef={profilePhotoInputRef}
             onPhotoChange={handleProfilePhotoChange}
             onUpdateProfile={updateProfile}
-            onRemovePhoto={() => {
-              updateProfile({ photo: '' })
-              setStatus('Profile photo removed.')
-            }}
+            onRemovePhoto={() => setConfirmation({
+              title: 'Remove profile photo?',
+              description: 'Your current profile photo will be removed.',
+              confirmLabel: 'Remove photo',
+              onConfirm: () => {
+                updateProfile({ photo: '' })
+                setStatus('Profile photo removed.')
+              },
+            })}
           />
         )}
+
+        {activeSection === 'notifications' && <Notifications text={text} />}
 
         {activeSection === 'settings' && (
           <Settings
@@ -948,10 +1029,23 @@ function App() {
           <ChatSettingsModal
             open={chatSettingsOpen}
             settings={chatSettings}
+            text={text}
             onClose={() => setChatSettingsOpen(false)}
             onSave={(nextSettings) => {
               setChatSettings(nextSettings)
               return true
+            }}
+          />
+        )}
+        {confirmation && (
+          <ConfirmDialog
+            title={confirmation.title}
+            description={confirmation.description}
+            confirmLabel={confirmation.confirmLabel}
+            onCancel={() => setConfirmation(null)}
+            onConfirm={async () => {
+              await confirmation.onConfirm()
+              setConfirmation(null)
             }}
           />
         )}

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import type { interfaceText } from '../i18n'
+import notebookai from '../assets/NotebookAI.svg'
 
 export type ChatSession = {
   id: string
@@ -7,6 +9,7 @@ export type ChatSession = {
 }
 
 type ChatSidebarWithHistoryProps = {
+  text: typeof interfaceText.en
   sessions: ChatSession[]
   activeSessionId: string | null
   currentDate: Date
@@ -35,6 +38,7 @@ function getDateGroup(dateValue: string, now: Date): ChatGroup {
 }
 
 export default function ChatSidebarWithHistory({
+  text,
   sessions,
   activeSessionId,
   currentDate,
@@ -49,6 +53,11 @@ export default function ChatSidebarWithHistory({
   const [chatToDelete, setChatToDelete] = useState<ChatSession | null>(null)
   const [chatToRename, setChatToRename] = useState<ChatSession | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
+  const groupLabels: Record<ChatGroup, string> = {
+    Today: text.chatHistoryToday,
+    Yesterday: text.chatHistoryYesterday,
+    Older: text.chatHistoryOlder,
+  }
   const cancelDeleteRef = useRef<HTMLButtonElement>(null)
   const renameInputRef = useRef<HTMLInputElement>(null)
   const groupedSessions = useMemo(() => {
@@ -105,13 +114,13 @@ export default function ChatSidebarWithHistory({
 
   return (
     <>
-    <aside className={`chat-history${collapsed ? ' is-collapsed' : ''}`} aria-label="Chat history">
+    <aside className={`chat-history${collapsed ? ' is-collapsed' : ''}`} aria-label={text.chatHistoryLabel}>
       <div className="chat-history-header">
-        {!collapsed && <span className="chat-history-title">Your chats</span>}
+        {!collapsed && <span className="chat-history-title">{text.chatHistoryTitle}</span>}
         <button
           className="chat-history-collapse"
           type="button"
-          aria-label={collapsed ? 'Expand chat history' : 'Collapse chat history'}
+          aria-label={collapsed ? text.chatHistoryExpand : text.chatHistoryCollapse}
           aria-expanded={!collapsed}
           onClick={() => setCollapsed((current) => !current)}
         >
@@ -122,36 +131,51 @@ export default function ChatSidebarWithHistory({
       <button
         className="chat-new-button"
         type="button"
-        aria-label="Start a new chat"
+        aria-label={text.chatHistoryNewChatAria}
         onClick={onNewChat}
       >
         <span aria-hidden="true">＋</span>
-        {!collapsed && <span>New chat</span>}
+        {!collapsed && <span>{text.chatHistoryNewChat}</span>}
       </button>
+
+      <a
+        className="chat-notebooks-button"
+        href="#notebooks"
+        aria-label={text.chatHistoryNotebooks}
+        title={text.chatHistoryNotebooks}
+      >
+        <span aria-hidden="true"><img
+            src={notebookai}
+            alt="NoteBookAI"
+            width={28}
+            height={28}
+          /></span>
+        {!collapsed && <span>{text.chatHistoryNotebooks}</span>}
+      </a>
 
       {!collapsed && (
         <div className="chat-history-list" aria-live="polite">
           {error && <p className="chat-history-error" role="alert">{error}</p>}
           {loading ? (
-            <p className="chat-history-message" role="status">Loading chats…</p>
+            <p className="chat-history-message" role="status">{text.chatHistoryLoading}</p>
           ) : sessions.length === 0 ? (
             <div className="chat-history-empty">
               <span aria-hidden="true">◷</span>
-              <strong>No chats yet</strong>
-              <p>Start a new chat and it will appear here.</p>
+              <strong>{text.chatHistoryEmpty}</strong>
+              <p>{text.chatHistoryEmptyHelp}</p>
             </div>
           ) : (
             (['Today', 'Yesterday', 'Older'] as const).map((groupName) => (
               groupedSessions[groupName].length > 0 && (
-                <section className="chat-history-group" key={groupName} aria-label={groupName}>
-                  <h2>{groupName}</h2>
+                <section className="chat-history-group" key={groupName} aria-label={groupLabels[groupName]}>
+                  <h2>{groupLabels[groupName]}</h2>
                   {groupedSessions[groupName].map((session) => (
                     <div className={`chat-history-row${activeSessionId === session.id ? ' active' : ''}`} key={session.id}>
                       {chatToRename?.id === session.id ? (
                         <form className="chat-history-rename-form" onSubmit={submitRename}>
                           <input
                             ref={renameInputRef}
-                            aria-label="Chat name"
+                            aria-label={text.chatHistoryRenameName}
                             value={renameDraft}
                             maxLength={80}
                             onChange={(event) => setRenameDraft(event.target.value)}
@@ -159,7 +183,7 @@ export default function ChatSidebarWithHistory({
                               if (event.key === 'Escape') setChatToRename(null)
                             }}
                           />
-                          <button className="chat-history-rename-save" type="submit" aria-label="Save chat name" disabled={!renameDraft.trim()}>
+                          <button className="chat-history-rename-save" type="submit" aria-label={text.chatHistorySaveName} disabled={!renameDraft.trim()}>
                             ✓
                           </button>
                         </form>
@@ -174,17 +198,17 @@ export default function ChatSidebarWithHistory({
                             onDoubleClick={() => beginRename(session)}
                           >
                             <span className="chat-history-item-icon" aria-hidden="true">◷</span>
-                            <span className="chat-history-item-title">{session.title || 'Untitled chat'}</span>
+                            <span className="chat-history-item-title">{session.title || text.chatHistoryUntitled}</span>
                           </button>
                           <button
                             className="chat-history-rename"
                             type="button"
-                            aria-label={`Rename ${session.title || 'Untitled chat'}`}
-                            title="Rename chat"
+                            aria-label={`${text.chatHistoryRename}: ${session.title || text.chatHistoryUntitled}`}
+                            title={text.chatHistoryRename}
                             onClick={() => beginRename(session)}
                           >
                             <span aria-hidden="true">✎</span>
-                            <span className="visually-hidden">Edit name</span>
+                            <span className="visually-hidden">{text.chatHistoryEditName}</span>
                           </button>
                         </>
                       )}
@@ -192,8 +216,8 @@ export default function ChatSidebarWithHistory({
                         <button
                           className="chat-history-delete"
                           type="button"
-                          aria-label={`Delete ${session.title || 'Untitled chat'}`}
-                          title="Delete chat"
+                          aria-label={`${text.chatHistoryDelete}: ${session.title || text.chatHistoryUntitled}`}
+                          title={text.chatHistoryDelete}
                           onClick={() => setChatToDelete(session)}
                         >
                           <span aria-hidden="true">×</span>
@@ -223,13 +247,13 @@ export default function ChatSidebarWithHistory({
           aria-describedby="chat-delete-description"
         >
           <span className="chat-delete-icon" aria-hidden="true">⌫</span>
-          <h2 id="chat-delete-title">Delete this chat?</h2>
+          <h2 id="chat-delete-title">{text.chatHistoryDeleteTitle}</h2>
           <p id="chat-delete-description">
-            “{chatToDelete.title || 'Untitled chat'}” will be removed from your history. This cannot be undone.
+            {text.chatHistoryDeleteDescription.replace('{name}', chatToDelete.title || text.chatHistoryUntitled)}
           </p>
           <div className="chat-delete-actions">
             <button ref={cancelDeleteRef} className="chat-delete-cancel" type="button" onClick={() => setChatToDelete(null)}>
-              Cancel
+              {text.chatHistoryCancel}
             </button>
             <button
               className="chat-delete-confirm"
@@ -239,7 +263,7 @@ export default function ChatSidebarWithHistory({
                 setChatToDelete(null)
               }}
             >
-              Delete chat
+              {text.chatHistoryDeleteConfirm}
             </button>
           </div>
         </section>

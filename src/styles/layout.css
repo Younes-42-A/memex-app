@@ -21,7 +21,7 @@
   inset-inline-start: 0;
   z-index: 2;
   display: flex;
-  width: 200px;
+  width: 160px;
   flex-direction: column;
   padding: 24px 12px 12px;
   border-inline-end: 1px solid var(--line);
@@ -49,7 +49,7 @@
 
 .brand-mark img {
   display: block;
-  width: 140px;
+  width: 120px;
   height: auto;
   max-width: 100%;
   mix-blend-mode: normal;
@@ -370,8 +370,8 @@
   box-sizing: border-box;
   max-width: none;
   min-height: 100vh;
-  margin-inline-start: 200px;
-  padding: 0 28px 6px 35px;
+  margin-inline-start: 160px;
+  padding: 0 10px 6px 0;
 }
 
 .topbar {
@@ -709,7 +709,10 @@
   }
 
 .brand {
-    padding: 0 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0 10px;
   }
 
 .nav-caption,
@@ -721,18 +724,31 @@
 
 .main-nav {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
     gap: 5px;
-    overflow: visible;
+    overflow-x: auto;
+    padding: 3px 2px 7px;
+    scrollbar-width: none;
+  }
+
+.main-nav::-webkit-scrollbar {
+    display: none;
   }
 
 .nav-item {
-    min-height: 38px;
+    min-height: 40px;
     flex: 0 0 auto;
-    padding-inline: 11px;
+    padding-inline: 12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
     font-size: 11px;
     white-space: nowrap;
+  }
+
+.nav-item.active {
+    border-color: color-mix(in srgb, var(--text-accent) 26%, transparent);
+    background: var(--surface-selected);
   }
 
 .nav-icon {
@@ -746,6 +762,30 @@
 }
 
 @media (max-width: 580px) {
+.sidebar {
+    padding: 10px 12px 8px;
+  }
+
+.brand {
+    padding-inline: 4px;
+  }
+
+.main-nav {
+    gap: 4px;
+    margin-inline: -2px;
+  }
+
+.nav-item {
+    min-height: 38px;
+    padding-inline: 10px;
+    font-size: 10px;
+  }
+
+.nav-icon {
+    width: 16px;
+    height: 16px;
+  }
+
 .main-content {
     padding-inline: 16px;
   }
