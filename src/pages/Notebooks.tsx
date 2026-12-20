@@ -11,6 +11,11 @@ import type {
 } from '../workspaceStorage'
 import { publicNotebooks } from '../data/publicNotebooks'
 import ConfirmDialog from '../components/ConfirmDialog'
+import type { interfaceText } from '../i18n'
+
+type NotebooksProps = {
+  text: typeof interfaceText.en
+}
 
 function getNotebookInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
@@ -91,7 +96,7 @@ function PrivateNotebookCover({
   )
 }
 
-export default function Notebooks() {
+export default function Notebooks({ text }: NotebooksProps) {
   const [repositories, setRepositories] = useState<StoredRepository[]>([])
   const [repositoryFiles, setRepositoryFiles] = useState<StoredRepositoryFile[]>([])
   const [loading, setLoading] = useState(true)
@@ -115,8 +120,8 @@ export default function Notebooks() {
       .catch((loadError: unknown) => {
         if (cancelled) return
         setError(
-          `Private notebooks could not be loaded: ${
-            loadError instanceof Error ? loadError.message : 'Unknown storage error.'
+          `${text.notebooksLoadError} ${
+            loadError instanceof Error ? loadError.message : text.notebooksUnknownStorageError
           }`,
         )
         setLoading(false)
@@ -125,7 +130,7 @@ export default function Notebooks() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [text.notebooksLoadError, text.notebooksUnknownStorageError])
 
   async function handleDelete(repository: StoredRepository) {
     setDeletingId(repository.id)
@@ -140,8 +145,8 @@ export default function Notebooks() {
       )
     } catch (deleteError: unknown) {
       setError(
-        `Notebook could not be deleted: ${
-          deleteError instanceof Error ? deleteError.message : 'Unknown storage error.'
+        `${text.notebookDeleteError} ${
+          deleteError instanceof Error ? deleteError.message : text.notebooksUnknownStorageError
         }`,
       )
     } finally {
@@ -155,11 +160,11 @@ export default function Notebooks() {
     setError('')
     try {
       const coverResponse = await fetch(imageSrc)
-      if (!coverResponse.ok) throw new Error('The public notebook cover could not be loaded.')
+      if (!coverResponse.ok) throw new Error(text.notebookCoverLoadError)
       const repository: StoredRepository = {
         id: crypto.randomUUID(),
         name,
-        description: 'A private copy created from a shared notebook.',
+        description: text.notebookPrivateCopyDescription,
         language: 'English',
         createdAt: Date.now(),
         coverBlob: await coverResponse.blob(),
@@ -168,8 +173,8 @@ export default function Notebooks() {
       window.location.hash = `repository-files?repositoryId=${encodeURIComponent(repository.id)}&return=notebooks`
     } catch (openError: unknown) {
       setError(
-        `Notebook could not be opened: ${
-          openError instanceof Error ? openError.message : 'Unknown storage error.'
+        `${text.notebookOpenError} ${
+          openError instanceof Error ? openError.message : text.notebooksUnknownStorageError
         }`,
       )
       setOpeningId(null)
@@ -191,22 +196,22 @@ export default function Notebooks() {
     <div className="notebooks-page">
       <header className="notebooks-hero">
         <div className="notebooks-hero-copy">
-          <span className="notebooks-eyebrow">STUDY WORKSPACE</span>
-          <h1>Your notebooks, in one place.</h1>
-          <p>Create private study spaces and explore shared resources built for faster learning.</p>
+          <span className="notebooks-eyebrow">{text.notebooksKicker}</span>
+          <h1>{text.notebooksTitle}</h1>
+          <p>{text.notebooksIntro}</p>
         </div>
         <div className="notebooks-hero-actions">
           <div className="notebooks-hero-stat">
             <strong>{repositories.length}</strong>
-            <span>Private</span>
+            <span>{text.notebooksPrivate}</span>
           </div>
           <div className="notebooks-hero-stat">
             <strong>{publicNotebooks.length}</strong>
-            <span>Shared</span>
+            <span>{text.notebooksShared}</span>
           </div>
           <a className="primary-button notebooks-new-button" href="#notebook-create">
             <span aria-hidden="true">＋</span>
-            New notebook
+            {text.notebooksNew}
           </a>
         </div>
       </header>
@@ -216,15 +221,15 @@ export default function Notebooks() {
       <div className="notebooks-toolbar">
         <label className="notebooks-search">
           <span aria-hidden="true">⌕</span>
-          <span className="visually-hidden">Search notebooks</span>
+          <span className="visually-hidden">{text.notebooksSearchLabel}</span>
           <input
             type="search"
             value={query}
-            placeholder="Search notebooks..."
+            placeholder={text.notebooksSearchPlaceholder}
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-        <div className="notebooks-filter" aria-label="Filter notebooks">
+        <div className="notebooks-filter" aria-label={text.notebooksFilterLabel}>
           {(['all', 'shared', 'private'] as const).map((value) => (
             <button
               type="button"
@@ -233,7 +238,7 @@ export default function Notebooks() {
               aria-pressed={filter === value}
               onClick={() => setFilter(value)}
             >
-              {value === 'all' ? 'All' : value === 'shared' ? 'Shared' : 'Private'}
+              {value === 'all' ? text.notebooksAll : value === 'shared' ? text.notebooksShared : text.notebooksPrivate}
             </button>
           ))}
         </div>
@@ -242,9 +247,9 @@ export default function Notebooks() {
       {!hasVisibleNotebooks && normalizedQuery && (
         <div className="notebooks-search-empty">
           <span aria-hidden="true">⌕</span>
-          <strong>No notebooks found</strong>
-          <p>Try another title or clear your search.</p>
-          <button type="button" onClick={() => setQuery('')}>Clear search</button>
+          <strong>{text.notebooksNoResults}</strong>
+          <p>{text.notebooksNoResultsHelp}</p>
+          <button type="button" onClick={() => setQuery('')}>{text.notebooksClearSearch}</button>
         </div>
       )}
 
@@ -252,9 +257,9 @@ export default function Notebooks() {
         <section className="notebooks-section" aria-labelledby="public-notebooks-title">
         <div className="notebooks-section-heading">
           <div>
-            <span className="section-kicker">DISCOVER</span>
-            <h2 id="public-notebooks-title">Public Notebooks</h2>
-            <p>Curated resources ready to explore.</p>
+            <span className="section-kicker">{text.notebooksDiscover}</span>
+            <h2 id="public-notebooks-title">{text.notebooksPublicTitle}</h2>
+            <p>{text.notebooksPublicIntro}</p>
           </div>
           <span className="notebooks-count">{visiblePublicNotebooks.length}</span>
         </div>
@@ -271,7 +276,7 @@ export default function Notebooks() {
               <PublicNotebookCover name={notebook.name} imageSrc={notebook.imageSrc} />
               <div className="feed-card-body notebook-card-body">
                 <div className="notebook-card-meta">
-                  <span className="notebook-card-label">Shared resource</span>
+                  <span className="notebook-card-label">{text.notebooksSharedResource}</span>
                   <span className="notebook-card-arrow" aria-hidden="true">↗</span>
                 </div>
                 <h3 className="feed-card-title">{notebook.name}</h3>
@@ -289,22 +294,22 @@ export default function Notebooks() {
         <section className="notebooks-section" aria-labelledby="my-notebooks-title">
         <div className="notebooks-section-heading">
           <div>
-            <span className="section-kicker">YOUR WORKSPACE</span>
-            <h2 id="my-notebooks-title">My Notebooks</h2>
-            <p>Private spaces for your files and study materials.</p>
+            <span className="section-kicker">{text.notebooksWorkspaceKicker}</span>
+            <h2 id="my-notebooks-title">{text.notebooksMyTitle}</h2>
+            <p>{text.notebooksMyIntro}</p>
           </div>
           <span className="notebooks-count">{visibleRepositories.length}</span>
         </div>
 
         {loading ? (
-          <p className="notebooks-loading">Loading private notebooks...</p>
+          <p className="notebooks-loading">{text.notebooksLoading}</p>
         ) : visibleRepositories.length === 0 && !normalizedQuery ? (
           <div className="empty-state notebooks-empty">
             <span className="notebooks-empty-icon" aria-hidden="true">＋</span>
-            <strong>Create your first notebook</strong>
-            <p>Bring files, references, and study materials together in one private workspace.</p>
+            <strong>{text.notebooksCreateFirst}</strong>
+            <p>{text.notebooksCreateFirstHelp}</p>
             <a className="primary-button" href="#notebook-create">
-              New notebook
+              {text.notebooksNew}
             </a>
           </div>
         ) : (
@@ -318,7 +323,7 @@ export default function Notebooks() {
                   <a
                     className="feed-card-open notebook-card-open"
                     href={`#repository-files?repositoryId=${encodeURIComponent(repository.id)}&return=notebooks`}
-                    aria-label={`Open ${repository.name}`}
+                    aria-label={`${text.notebooksOpen} ${repository.name}`}
                   >
                     <PrivateNotebookCover
                       name={repository.name}
@@ -327,15 +332,15 @@ export default function Notebooks() {
                     />
                     <div className="feed-card-body notebook-card-body">
                       <div className="notebook-card-meta">
-                        <span className="notebook-card-label">Private</span>
+                        <span className="notebook-card-label">{text.notebooksPrivate}</span>
                         <span className="notebook-card-arrow" aria-hidden="true">→</span>
                       </div>
                       <h3 className="feed-card-title">{repository.name}</h3>
                       <p className="feed-card-desc">
-                        {repository.description || 'Private study notebook'}
+                        {repository.description || text.notebooksPrivateStudy}
                       </p>
                       <span className="notebook-card-file-count">
-                        {files.length} {files.length === 1 ? 'file' : 'files'}
+                        {files.length} {files.length === 1 ? text.notebooksFile : text.notebooksFiles}
                       </span>
                     </div>
                   </a>
@@ -346,7 +351,7 @@ export default function Notebooks() {
                       disabled={deletingId === repository.id}
                       onClick={() => setPendingDelete(repository)}
                     >
-                      {deletingId === repository.id ? 'Deleting...' : 'Delete'}
+                      {deletingId === repository.id ? text.notebooksDeleting : text.notebooksDelete}
                     </button>
                   </div>
                 </article>
@@ -358,9 +363,9 @@ export default function Notebooks() {
       )}
       {pendingDelete && (
         <ConfirmDialog
-          title={`Delete "${pendingDelete.name}"?`}
-          description="This notebook and every source inside it will be permanently deleted."
-          confirmLabel="Delete notebook"
+          title={`${text.notebooksDeleteTitle} "${pendingDelete.name}"?`}
+          description={text.notebooksDeleteDescription}
+          confirmLabel={text.notebooksDeleteConfirm}
           onCancel={() => setPendingDelete(null)}
           onConfirm={() => handleDelete(pendingDelete)}
         />

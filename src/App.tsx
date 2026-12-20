@@ -932,7 +932,7 @@ function App() {
 
         {activeSection === 'notebook-create' && <NotebookCreate />}
 
-        {activeSection === 'notebooks' && <Notebooks />}
+        {activeSection === 'notebooks' && <Notebooks text={text} />}
 
                 {activeSection === 'courses' && (
           <Courses
