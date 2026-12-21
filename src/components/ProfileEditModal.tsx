@@ -91,10 +91,19 @@ export default function ProfileEditModal({ text, profile, onClose, onSave }: Pro
       setError(text.nameRequired)
       return
     }
-    onSave({ name, bio: draft.bio, photo: draft.photo })
+    const username = draft.username.trim().replace(/^@/, '')
+    if (!username) {
+      setError(text.usernameRequired)
+      return
+    }
+    if (!/^[A-Za-z0-9._]{1,30}$/.test(username)) {
+      setError(text.usernameInvalid)
+      return
+    }
+    onSave({ username, name, bio: draft.bio, photo: draft.photo })
   }
 
-  const previewName = draft.name.trim() || text.student
+  const previewName = draft.name.trim() || draft.username.trim() || text.student
 
   return (
     <div
@@ -169,6 +178,19 @@ export default function ProfileEditModal({ text, profile, onClose, onSave }: Pro
                 autoComplete="name"
                 dir="auto"
                 onChange={(event) => updateDraft({ name: event.target.value })}
+              />
+            </label>
+
+            <label className="profile-edit-field">
+              <span>{text.username}</span>
+              <input
+                type="text"
+                value={draft.username}
+                maxLength={30}
+                placeholder={text.usernamePlaceholder}
+                autoComplete="username"
+                dir="ltr"
+                onChange={(event) => updateDraft({ username: event.target.value })}
               />
             </label>
 

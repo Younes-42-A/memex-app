@@ -1,7 +1,7 @@
 /* Reads the saved profile and provides its default value. */
 import type { Profile } from '../types'
 
-export const defaultProfile: Profile = { name: '', email: '', bio: '', photo: '' }
+export const defaultProfile: Profile = { username: 'Younes', name: '', email: '', bio: '', photo: '' }
 
 function readText(value: unknown) {
   return typeof value === 'string' ? value : ''
@@ -24,6 +24,7 @@ export function readSavedProfile() {
 
     return {
       profile: {
+        username: readText(saved.username) || defaultProfile.username,
         name: readText(saved.name),
         email: readText(saved.email),
         bio: saved.bio,

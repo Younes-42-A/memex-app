@@ -45,7 +45,6 @@ import { readSavedPostIds, writeSavedPostIds } from './storage/savedPosts'
 
 const emptyCourseForm: CourseForm = { code: '', title: '', instructor: '' }
 const courseColors: Course['color'][] = ['blue', 'purple', 'green']
-const username = 'Younes'
 const storageLimit = 1 * 1024 ** 3
 
 function toAnswerStyle(value: string): AnswerStyle {
@@ -105,7 +104,7 @@ function App() {
   const [profilePopoverOpen, setProfilePopoverOpen] = useState(false)
   const [storageReportOpen, setStorageReportOpen] = useState(false)
   const text = interfaceText[preferences.language]
-  const profileName = profile.name || username
+  const profileName = profile.name || profile.username
   const activeChat = chatSessions.find((session) => session.id === activeChatId)
 
   function saveChatSessions(nextSessions: ChatSession[]) {
@@ -913,7 +912,7 @@ function App() {
         {activeSection === 'profile' && (
           <ProfilePage
             text={text}
-            username={username}
+            username={profile.username}
             profile={profile}
             savedPostIds={savedPostIds}
             courseCount={courses.length}
@@ -925,7 +924,7 @@ function App() {
         {activeSection === 'settings' && (
           <Settings
             text={text}
-            username={username}
+            username={profile.username}
             preferences={preferences}
             settingsSection={settingsSection}
             courses={courses}
