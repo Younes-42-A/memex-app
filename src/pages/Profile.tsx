@@ -147,25 +147,27 @@ export default function Profile({
           <div className="ig-grid">
             {visiblePosts.map((post) => (
               <article className="ig-tile" key={post.id}>
-                <span className="ig-tile-initial" aria-hidden="true">
-                  {post.name.charAt(0).toUpperCase()}
-                </span>
-                <span className="ig-tile-language">{post.language}</span>
+                <div className="ig-tile-cover">
+                  <span className="ig-tile-initial" aria-hidden="true">
+                    {post.name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="ig-tile-language">{post.language}</span>
+                  {tab === 'saved' && (
+                    <button
+                      className="ig-tile-remove"
+                      type="button"
+                      aria-label={`${text.unsavePost}: ${post.name}`}
+                      title={text.unsavePost}
+                      onClick={() => onToggleSavePost(post.id)}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
                 <div className="ig-tile-body">
                   <h3><bdi>{post.name}</bdi></h3>
                   <p><bdi>{post.description}</bdi></p>
                 </div>
-                {tab === 'saved' && (
-                  <button
-                    className="ig-tile-remove"
-                    type="button"
-                    aria-label={`${text.unsavePost}: ${post.name}`}
-                    title={text.unsavePost}
-                    onClick={() => onToggleSavePost(post.id)}
-                  >
-                    ×
-                  </button>
-                )}
               </article>
             ))}
           </div>

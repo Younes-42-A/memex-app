@@ -346,53 +346,53 @@
   color: var(--ink);
 }
 
-/* Post grid */
+/* Post masonry */
 .ig-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  padding-top: 4px;
+  columns: 3;
+  column-gap: 10px;
+  padding-top: 8px;
 }
 
 .ig-tile {
   position: relative;
-  display: flex;
-  aspect-ratio: 1;
-  flex-direction: column;
-  justify-content: flex-end;
+  break-inside: avoid;
+  margin: 0 0 10px;
   overflow: hidden;
-  padding: 13px;
   border: 1px solid var(--line);
-  border-radius: 3px;
-  background:
-    radial-gradient(130% 100% at 100% 0%, var(--surface-selected-raised), transparent 62%),
-    var(--surface-raised);
-}
-
-.ig-tile::after {
-  position: absolute;
-  inset: auto 0 0;
-  height: 58%;
-  background: linear-gradient(to top, var(--surface-inset), transparent);
-  content: "";
-  opacity: 0.5;
-  pointer-events: none;
+  border-radius: 8px;
+  background: var(--surface-raised);
 }
 
 .ig-tile:hover {
   border-color: var(--border-strong);
 }
 
+.ig-tile-cover {
+  position: relative;
+  display: grid;
+  aspect-ratio: 1 / 1;
+  place-items: center;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(130% 100% at 100% 0%, var(--surface-selected-raised), transparent 62%),
+    var(--surface-inset);
+}
+
+.ig-tile:nth-child(3n + 1) .ig-tile-cover {
+  aspect-ratio: 4 / 5;
+}
+
+.ig-tile:nth-child(3n) .ig-tile-cover {
+  aspect-ratio: 16 / 10;
+}
+
 .ig-tile-initial {
-  position: absolute;
-  top: 50%;
-  left: 50%;
   color: var(--text-accent);
-  font-size: 64px;
+  font-size: 52px;
   font-weight: 800;
   line-height: 1;
-  opacity: 0.14;
-  transform: translate(-50%, -50%);
+  opacity: 0.16;
 }
 
 .ig-tile-language {
@@ -412,9 +412,8 @@
 
 .ig-tile-body {
   display: grid;
-  position: relative;
-  z-index: 1;
-  gap: 3px;
+  gap: 5px;
+  padding: 12px 13px 14px;
 }
 
 .ig-tile-body h3 {
@@ -422,10 +421,10 @@
   margin: 0;
   overflow: hidden;
   color: var(--ink);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
 .ig-tile-body p {
@@ -433,17 +432,10 @@
   margin: 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: 10px;
-  line-height: 1.4;
-  opacity: 0;
-  transition: opacity 140ms ease;
+  font-size: 11px;
+  line-height: 1.5;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.ig-tile:hover .ig-tile-body p,
-.ig-tile:focus-within .ig-tile-body p {
-  opacity: 1;
+  -webkit-line-clamp: 6;
 }
 
 .ig-tile-remove {
@@ -478,8 +470,7 @@
 }
 
 @media (hover: none) {
-.ig-tile-remove,
-.ig-tile-body p {
+.ig-tile-remove {
     opacity: 1;
   }
 }
@@ -803,25 +794,34 @@
   }
 }
 
+@media (max-width: 720px) {
+.ig-grid {
+    columns: 2;
+    column-gap: 6px;
+  }
+}
+
 @media (max-width: 580px) {
 .ig-grid {
-    gap: 3px;
+    column-gap: 5px;
   }
 
 .ig-tile {
-    padding: 9px;
+    margin-bottom: 5px;
+    padding: 0;
+  }
+
+.ig-tile-body {
+    gap: 3px;
+    padding: 8px 9px 10px;
   }
 
 .ig-tile-body h3 {
     font-size: 10px;
   }
 
-.ig-tile-body p {
-    display: none;
-  }
-
 .ig-tile-initial {
-    font-size: 42px;
+    font-size: 36px;
   }
 
 .ig-tile-language {
