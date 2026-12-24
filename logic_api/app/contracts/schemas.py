@@ -1,16 +1,8 @@
-import asyncio
-import os
-import re
-import time
+
 from dataclasses import dataclass
 from typing import Literal, Optional
-
-import httpx
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-app = FastAPI(title=" Logic API (Stage 1)", version="0.1.0")
 Tier = Literal["fast", "balanced", "deep"]
 
 # --- Contract Schemas ---

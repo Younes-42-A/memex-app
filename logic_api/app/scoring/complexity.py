@@ -12,10 +12,13 @@ class ComplexityScorer:
             "explain", "summarize", "compare", "how does", "example", "diagram",
             "flowchart", "اشرح", "لخّص", "قارن",
         )
+    def _context_summary_score(self, context_summary: str) -> int:
+        score_ctx = 0
+        if len(context_summary.strip()) > 200:
+            score_ctx += 1
+        return score_ctx
     def _text_score(self, text: str) -> int:
         score_txt = 0
-        q = text.lower()
-
         # Length & context signals
         total_chars = len(text)
         if total_chars > 500:
@@ -39,10 +42,12 @@ class ComplexityScorer:
             score += 1
         if req.want_svg:
             score += 2
-        _keyword_score = self._keyword_score(q)
-        _text_score = self._text_score(q)
-        score += _keyword_score
-        score += _text_score
+        self.keyword_points = self._keyword_score(q)
+        self.text_points = self._text_score(req.question)
+        self.context_points = self._context_summary_score(req.context_summary)
+        score += self.keyword_points
+        score += self.text_points
+        score += self.context_points
 
         if score <= 2:
             return score, "fast"
