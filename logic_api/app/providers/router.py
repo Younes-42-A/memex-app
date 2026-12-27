@@ -1,4 +1,6 @@
 import asyncio
+import os
+
 import httpx
 
 from logic_api.app.config import TIER_CHAINS
@@ -23,8 +25,8 @@ class Router:
             providers
             if providers is not None
             else {
-                "gemini": GeminiProvider(),
-                "groq": GroqProvider(),
+                "gemini": GeminiProvider(api_key=os.getenv("GEMINI_API_KEY", "")),
+                "groq": GroqProvider(api_key=os.getenv("GROQ_API_KEY", "")),
             }
         )
 
