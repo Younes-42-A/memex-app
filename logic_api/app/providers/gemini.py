@@ -16,6 +16,7 @@ class GeminiProvider(BaseProvider):
         try:
             response = await acompletion(
                 model=f"gemini/{target.model}",
+                api_key=self.api_key,
                 messages=[{"role": "user", "content": req.question}],
                 timeout=target.timeout_s,
             )

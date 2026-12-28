@@ -6,7 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from logic_api.app.contracts.schemas import AskRequest, AskResponse
 from logic_api.app.providers.router import Router, RouterError
+from dotenv import load_dotenv
 
+load_dotenv()
 app = FastAPI(title=" Logic API (Stage 1)", version="0.1.0")
 app.add_middleware(
         CORSMiddleware,
@@ -15,6 +17,7 @@ app.add_middleware(
         allow_methods=["POST", "GET", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-User-Id"],
         )
+
 router = Router()
 @app.get("/health")
 async def health():
