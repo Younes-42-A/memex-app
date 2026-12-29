@@ -16,7 +16,11 @@ class RouterError(Exception):
         super().__init__(message)
         self.status_code = status_code
 
-RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+RETRYABLE_STATUS_CODES = {408, 500, 502, 503, 504}
+
+
+def is_retryable(status_code: int) -> bool:
+    return status_code in RETRYABLE_STATUS_CODES
 
 
 class Router:
@@ -24,7 +28,6 @@ class Router:
     def __init__(
         self,
         providers: dict[str, BaseProvider] | None = None,
-        fallback_list: list[str] | None = None,
     ):
         self.tier_chains = TIER_CHAINS
         self.scorer = ComplexityScorer()
@@ -36,49 +39,6 @@ class Router:
                 "groq": GroqProvider(api_key=os.getenv("GROQ_API_KEY", "")),
             }
         )
-        self.fallback_list = fallback_list or ["gemini", "groq"]
-
-    def is_retryable(self, status_code: int) -> bool:
-        return status_code in RETRYABLE_STATUS_CODES
-
-    async def fallback_chain(
-        self,
-        req: AskRequest,
-        primary: str | None = None,
-    ) -> tuple[dict, ProviderTarget]:
-        chain = self.fallback_list.copy()
-        if primary and primary in chain:
-            chain.remove(primary)
-            chain.insert(0, primary)
-        last_error = None
-
-        for provider_name in chain:
-            provider = self.providers.get(provider_name)
-            if not provider:
-                continue
-            provider_target = next(
-                (
-                    candidate
-                    for candidate in self.tier_chains[
-                        self.scorer.score_question(req)[1]
-                    ]
-                    if candidate.provider == provider_name
-                ),
-                None,
-            )
-            if provider_target is None:
-                continue
-            try:
-                payload = await provider.generate(provider_target, req)
-                return payload, provider_target
-            except ProviderError as e:
-                last_error = e
-                status_code = getattr(e, "status_code", None)
-                if status_code is not None and self.is_retryable(status_code):
-                    continue
-                raise
-        raise RuntimeError(str(last_error)) from last_error
-
     async def execute(self, req: AskRequest) -> AskResponse:
         score, tier = self.scorer.score_question(req)
         chain = self.tier_chains[tier]
@@ -103,50 +63,43 @@ class Router:
 
                     if retry == 0:
                         await asyncio.sleep(0.25)
+                        continue
+                    break
 
                 except ProviderError as exc:
                     last_status = exc.status_code
                     last_message = str(exc)
 
-                    try:
-                        payload, response_target = await self.fallback_chain(
-                            req=req,
-                            primary=(
-                                "groq"
-                                if target.provider == "gemini"
-                                else "gemini"
-                            ),
-                        )
-                        attempts += 1
-                        fallback_used = True
-                    except RuntimeError:
-                        if exc.status_code == 429:
-                            break
-                        if retry == 0:
-                            await asyncio.sleep(0.25)
+                    if not is_retryable(exc.status_code):
+                        break
+
+                    if retry == 0:
+                        await asyncio.sleep(0.25)
                         continue
+                    break
 
-                cost = response_target.credit_cost + (1 if payload["svg"] else 0)
-                credits_left = max(0, req.client_credits_hint - cost)
+                else:
+                    cost = response_target.credit_cost + (1 if payload["svg"] else 0)
+                    credits_left = max(0, req.client_credits_hint - cost)
 
-                return AskResponse(
-                    answer=payload["answer"],
-                    example=payload["example"],
-                    quiz=payload["quiz"],
-                    svg=payload["svg"],
-                    routing=RoutingMeta(
-                        score=score,
-                        tier=tier,
-                        provider=response_target.provider,
-                        model=response_target.model,
-                        fallback_used=fallback_used,
-                        attempts=attempts,
-                    ),
-                    credits_charged=cost,
-                    credits_left=credits_left,
-                )
+                    return AskResponse(
+                        answer=payload["answer"],
+                        example=payload["example"],
+                        quiz=payload["quiz"],
+                        svg=payload["svg"],
+                        routing=RoutingMeta(
+                            score=score,
+                            tier=tier,
+                            provider=response_target.provider,
+                            model=response_target.model,
+                            fallback_used=fallback_used,
+                            attempts=attempts,
+                        ),
+                        credits_charged=cost,
+                        credits_left=credits_left,
+                    )
 
         raise RouterError(
-            status_code=429 if last_status == 429 else 503,
+            status_code=last_status,
             message=last_message,
         )
