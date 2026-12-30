@@ -26,7 +26,7 @@ class GeminiProvider(BaseProvider):
 
         svg_payload = None
         if req.want_svg:
-            svg_payload = '<svg viewBox="0 0 240 80" xmlns="http://www.w3.org/2000/svg">...</svg>'
+            svg_payload = None
 
         return {
             "answer": response.choices[0].message.content,

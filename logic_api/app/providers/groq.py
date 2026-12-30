@@ -18,6 +18,7 @@ class GroqProvider(BaseProvider):
                 model=f"groq/{target.model}",
                 messages=[{"role": "user", "content": req.question}],
                 timeout=target.timeout_s,
+                api_key=self.api_key,
             )
         except Exception as e:
 
